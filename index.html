@@ -149,7 +149,6 @@ a { color:inherit; text-underline-offset:3px; }
 h1 { font:400 34px/1 var(--serif); text-wrap:balance; overflow-wrap:anywhere; }
 #by { margin:6px 0 16px; color:var(--soft); }
 #facts { margin:-10px 0 16px; color:var(--soft); }
-#facts a { display:block; }
 #score b { font:400 56px/1 var(--serif); }
 #score span { color:var(--soft); }
 #score b + span { margin-left:10px; }
@@ -256,12 +255,10 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   <button id="discoMore" class="more"></button>
   <h2 id="kinTitle">same genres</h2>
   <div id="kin" class="wall"></div>
-  <p id="src">Connections, discographies, tracks and covers: Deezer. Scores, genres and descriptions: Wikipedia and Wikidata. <span id="lfm" hidden>Listener counts and similar artists: powered by <a href="https://www.last.fm" target="_blank" rel="noopener">AudioScrobbler and Last.fm</a>.</span></p>
+  <p id="src">Connections, discographies, tracks and covers: Deezer. Scores, genres and descriptions: Wikipedia and Wikidata.</p>
 </aside>
 
 <script src="legami.js"></script>
-<script src="config.js"></script>
-<script src="lastfm.js"></script>
 <script src="engine.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -270,7 +267,7 @@ const COL = 350, ROW = 126, PAD = 80, TOP = 150, PROFILE = 'radici-profilo', TRE
 
 /* ---------- un profilo solo: gli album che ami e gli artisti che non vuoi ---------- */
 let seeds = [], no = [], nodes = [], sel = null, allDisco = false, linked = false;
-const TEMP = ['disco', 'tracks', 'busy', 'discoBusy', 'tracksBusy', 'extBusy', 'lf', 'lfBusy'];
+const TEMP = ['disco', 'tracks', 'busy', 'discoBusy', 'tracksBusy', 'extBusy'];
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v, (k, v) => TEMP.includes(k) ? undefined : v)); } catch {} };
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const stamp = () => seeds.map(s => s.alb).join() + '/' + no.map(x => x.dz).join();
@@ -562,8 +559,7 @@ function panel() {
   $('trackTitle').hidden = !n.tracks?.length;
   $('tracks').replaceChildren(...(n.tracks || []).map(t => {
     const li = el('li'), b = el('button');
-    const heard = n.lf?.tracks?.[bare(t.title)];
-    b.append(el('span', t.title), el('span', [heard && short(heard), clock(t.duration)].filter(Boolean).join('   ')));
+    b.append(el('span', t.title), el('span', clock(t.duration)));
     b.disabled = !t.preview;
     b.title = t.preview ? 'Play 30 seconds' : '';
     b.onclick = () => play(n, t);
@@ -591,31 +587,15 @@ function panel() {
   $('kin').replaceChildren(...kin.map(([x]) => tile(x, () => pick(x.id))));
 }
 
-/* ---------- durata e ascoltatori ---------- */
+/* ---------- durata ---------- */
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const short = v => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(v);
 const length = s => s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
 function facts(n) {
   const total = (n.tracks || []).reduce((s, t) => s + (t.duration || 0), 0);
   const out = [];
   if (total) out.push(el('span', `${n.tracks.length} tracks, ${length(total)}`));
-  const lf = n.lf;
-  if (lf?.artist?.listeners || lf?.album?.listeners) {
-    const a = el('a', [lf.album?.listeners && `${short(lf.album.listeners)} album listeners`, lf.artist?.listeners && `${short(lf.artist.listeners)} artist listeners`].filter(Boolean).join(', ') + ' on Last.fm');
-    a.href = lf.album?.url || lf.artist?.url; a.target = '_blank'; a.rel = 'noopener';
-    out.push(a);
-  }
   $('facts').replaceChildren(...out);
 }
-async function listeners(n) {
-  if (!LastFM.on() || n.lf || n.lfBusy) return;
-  n.lfBusy = true;
-  const who = main(n), [artist, album, tracks] = await Promise.all([LastFM.artist(who), LastFM.album(who, n.title), LastFM.tracks(who)].map(p => p.catch(() => null)));
-  delete n.lfBusy;
-  n.lf = { artist, album, tracks: Object.fromEntries((tracks || []).map(([t, v]) => [bare(t), v]).reverse()) };
-  if (sel === n.id) panel();
-}
-
 /* ---------- far crescere l'albero ---------- */
 let busy = '', turn = 0;
 const say = t => { busy = t; menus(); };
@@ -981,7 +961,6 @@ async function load(n) {
   };
   if (n.dz) fetchInto('disco', () => discography(n));
   fetchInto('tracks', () => fetchTracks(n));
-  listeners(n);
   if (n.ext == null && !n.extBusy) {
     n.extBusy = true;
     refresh();
@@ -1038,7 +1017,6 @@ $('logo').onclick = e => {
   filter();
   pick(seeds[0].id);
 };
-$('lfm').hidden = !LastFM.on();
 (async () => {
   const ids = location.hash.match(/^#love=([\d,]+)/)?.[1].split(',').filter(Boolean).slice(0, 12);
   if (ids) {

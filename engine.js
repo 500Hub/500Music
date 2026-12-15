@@ -591,24 +591,6 @@ const Engine = (() => {
   }
 
   /* seeds: [{ dz, artist }], no: [dz], edges: [[dz, dz]] scritti a mano */
-  // con una chiave, i simili di Last.fm sono il segnale principale per ciò che ami
-  async function lastfm(g, root) {
-    const rows = await window.LastFM?.similar(people.get(root).name);
-    if (!rows) return;
-    await pool(rows, 6, async ([name, match]) => {
-      const key = 'n' + norm(name);
-      let hit = held(key);
-      if (hit === undefined) {
-        const a = (await deezer('search/artist?limit=5&q=' + encodeURIComponent(name))).data.find(a => norm(a.name) === norm(name));
-        hit = a ? [a.id, a.name, a.nb_fan] : null;
-        keep(key, hit);
-      }
-      if (!hit) return;
-      meet(hit[0], hit[1], hit[2]);
-      g.add(root, hit[0], .4 + 1.6 * Math.sqrt(match));
-    });
-  }
-
   async function grow(seeds, { no = [], edges = [], say, sketch, size } = {}) {
     const roots = [...new Set(seeds.map(s => s.dz).filter(Boolean))], g = Graph(edges), own = new Map(), mine = ++era, scenes = [];
     const live = () => { if (mine !== era) throw new Error('superato'); };
@@ -622,7 +604,6 @@ const Engine = (() => {
       pool([...roots, ...no], 8, id => g.open(id, true)),
       pool(seeds.filter(s => s.dz), 3, async s => (await scene(s).catch(() => [])).forEach((id, i) => { g.add(s.dz, id, 1.1 - .04 * i); scenes.push([s.dz, id, 1.1 - .04 * i]); })),
       pool(roots, 6, fansOf),
-      pool(roots, 2, r => lastfm(g, r).catch(() => {})),
     ]);
     // si apre la mappa dove portano cammino e generi insieme, a due riprese
     for (const n of [Math.min(26, 12 + 4 * roots.length), Math.min(18, 10 + 3 * roots.length)]) {

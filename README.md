@@ -8,4 +8,3 @@ A static page with no server and no build step. It runs entirely in the visitor'
 
 - Connections, discographies, covers and previews: Deezer
 - Scores, genres and descriptions: Wikipedia and Wikidata
-- Optional similar artists and listener counts: Last.fm (put your own key in `config.js`; their API terms apply)

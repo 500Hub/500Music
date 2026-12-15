@@ -1,0 +1,690 @@
+/* Il motore di radici: dagli album che ami a un albero di album da scoprire.
+
+   1. Vicini      per ogni artista: i collegati di Deezer e gli artisti della sua radio.
+   2. Scena       chi, su Wikidata, ha i generi di quel disco: prima stesso paese e stessi anni.
+   3. Cammino     una passeggiata casuale con ritorno parte da ogni album amato. Chi viene
+                  raggiunto da più strade, e da più album tuoi, sale. Chi è vicino a tutti scende.
+   4. Generi      quelli di Wikidata, pesati per rarità: avere in comune "dark ambient" conta
+                  più che avere in comune "rock".
+   5. Profondità  si punta un po' sotto la popolarità di ciò che ami già.
+   6. Album       il più seguito dell'artista, corretto dal voto della critica.
+   7. Albero      ogni disco si attacca a chi lo spiega meglio, sempre con un legame vero.
+
+   Tutto gira nel browser di chi visita: nessun server, nessuna chiave. */
+const Engine = (() => {
+  const P = {
+    restart: .35, steps: 18,        // cammino
+    hub: .4,                        // quanto pesa contro chi è vicino a tutti
+    many: 1.5,                      // quanto vale piacere a più radici insieme
+    rel: 1, genre: .12, deep: .6,  // pesi di vicinanza, generi, profondità
+    below: .45,                     // quanto scendere sotto la tua popolarità media (log10 dei fan)
+    step: .3,                       // e quanto ancora a ogni passo verso destra
+    dislike: .8,
+  };
+
+  /* ---------- testo ---------- */
+  const norm = s => (s || '').normalize('NFKD').toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N}]/gu, '');
+  const bare = t => norm((t || '').replace(/\s*[([].*?[)\]]|\s+-\s+(EP|Single)$/gi, '')) || norm(t);
+  const capital = g => g.toLowerCase().replace(/(^|[\s-])\p{L}/gu, c => c.toUpperCase()).replace(/\bEdm\b/, 'EDM').replace(/\bIdm\b/, 'IDM').replace(/\bR&b\b/, 'R&B');
+  const SAME = { 'Hip-Hop': 'Hip Hop', 'Synth-Pop': 'Synthpop', 'Minimal': 'Minimalism', 'New Age': 'New-Age', 'Trap Music': 'Trap', 'Avant-Garde Music': 'Avant-Garde', 'Electronica': 'Electronic', 'Intelligent Dance Music': 'IDM', 'Electronic Dance Music': 'EDM', 'Contemporary R&B': 'R&B', 'Rhythm And Blues': 'R&B', 'Minimal Music': 'Minimalism', 'Minimalist Music': 'Minimalism', 'Postpunk': 'Post-Punk', 'Alternative Hip-Hop': 'Alternative Hip Hop', 'Canzone D\'autore': 'Singer-Songwriter', 'Italian Singer-Songwriter': 'Singer-Songwriter', 'Traditional Folk': 'Folk' };
+  function genreName(raw) {
+    const g = capital(raw.trim());
+    return SAME[g] || SAME[g.replace(/ Music$/, '')] || g.replace(/ Music$/, '').replace(/Hip-Hop/, 'Hip Hop');
+  }
+
+  /* ---------- rete: una coda sola, sotto il limite di Deezer (50 ogni 5 secondi) ---------- */
+  const KEY = 'radici-grafo-3', WEEKS = 3 * 7 * 864e5;
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+  let saving = 0;
+  function keep(key, v) {
+    store[key] = [Date.now(), v];
+    clearTimeout(saving);
+    saving = setTimeout(() => {
+      for (let i = 0; i < 6; i++) {
+        try { return localStorage.setItem(KEY, JSON.stringify(store)); }
+        catch { // pieno: via la metà più vecchia
+          const old = Object.entries(store).sort((a, b) => a[1][0] - b[1][0]);
+          store = Object.fromEntries(old.slice(Math.ceil(old.length / 2)));
+        }
+      }
+    }, 800);
+  }
+  const held = key => store[key] && Date.now() - store[key][0] < WEEKS ? store[key][1] : undefined;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  let calls = 0;
+  function jsonp(url) {
+    return new Promise((ok, no) => {
+      const cb = 'cb' + ++calls, s = document.createElement('script');
+      const end = (f, v) => { clearTimeout(t); window[cb] = () => {}; s.remove(); f(v); };
+      const t = setTimeout(() => end(no, new Error('timeout')), 12000);
+      window[cb] = d => d.error ? end(no, Object.assign(new Error(d.error.message), { code: d.error.code })) : end(ok, d);
+      s.onerror = () => end(no, new Error('rete'));
+      s.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb;
+      document.head.append(s);
+    });
+  }
+  // due file: i clic di chi guarda passano davanti alle richieste del motore
+  const lines = [[], []];
+  let lastCall = 0, ticking = false;
+  const turnAt = fast => new Promise(ok => {
+    lines[fast ? 0 : 1].push(ok);
+    if (ticking) return;
+    ticking = true;
+    (async () => {
+      while (lines[0].length || lines[1].length) {
+        await wait(Math.max(0, lastCall + 125 - performance.now()));
+        lastCall = performance.now();
+        (lines[0].shift() || lines[1].shift())?.();
+      }
+      ticking = false;
+    })();
+  });
+  let era = 0;   // cambia quando parte una crescita nuova: quella vecchia si ferma
+  async function deezer(path, fast) {
+    for (let i = 0; ; i++) {
+      await turnAt(fast);
+      try { return await jsonp('https://api.deezer.com/' + path + (path.includes('?') ? '&' : '?') + 'output=jsonp'); }
+      catch (e) {
+        // 4 = quota finita. Gli altri errori di Deezer non cambiano riprovando
+        if (i >= 3 || (e.code && e.code !== 4)) throw e;
+        await wait(1200 * (i + 1));
+      }
+    }
+  }
+  async function wiki(lang, params) {
+    for (let i = 0; ; i++) {
+      try {
+        const r = await fetch(`https://${lang}.wikipedia.org/w/api.php?` + new URLSearchParams({ action: 'query', format: 'json', formatversion: 2, origin: '*', ...params }));
+        if (!r.ok) throw new Error(r.status);
+        return (await r.json()).query || {};
+      } catch (e) { if (i >= 2) throw e; await wait(900 * (i + 1)); }
+    }
+  }
+  const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+  // pochi lavori alla volta, nell'ordine dato
+  async function pool(list, n, job) {
+    const out = [], mine = era; let i = 0;
+    await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => { while (i < list.length) { if (mine !== era) throw new Error('superato'); const k = i++; out[k] = await job(list[k], k).catch(() => null); } }));
+    return out;
+  }
+
+  /* ---------- 1. vicini ---------- */
+  const people = new Map();   // id -> { id, name, fans }
+  function meet(id, name, fans) {
+    const a = people.get(id) || { id, name, fans: null };
+    if (fans != null) a.fans = fans;
+    people.set(id, a);
+    return a;
+  }
+  async function relatedTo(id) {
+    let v = held('r' + id);
+    if (!v) {
+      v = (await deezer(`artist/${id}/related?limit=50`)).data.map(a => [a.id, a.name, a.nb_fan]);
+      keep('r' + id, v);
+    }
+    v.forEach(a => meet(...a));
+    return v.map(a => a[0]);
+  }
+  async function radioOf(id) {
+    let v = held('m' + id);
+    if (!v) {
+      const seen = new Map();
+      for (const t of (await deezer(`artist/${id}/radio?limit=40`)).data) {
+        const a = seen.get(t.artist.id) || [t.artist.id, t.artist.name, 0];
+        a[2]++;
+        seen.set(a[0], a);
+      }
+      v = [...seen.values()].filter(a => a[0] !== id);
+      keep('m' + id, v);
+    }
+    v.forEach(a => meet(a[0], a[1]));
+    return v.map(a => [a[0], a[2]]);
+  }
+  async function fansOf(id) {
+    const a = people.get(id);
+    if (a?.fans != null) return a.fans;
+    let v = held('f' + id);
+    if (!v) { const d = await deezer('artist/' + id); v = [d.name, d.nb_fan]; keep('f' + id, v); }
+    meet(id, v[0], v[1]);
+    return v[1];
+  }
+
+  function Graph(edges = []) {
+    const out = new Map();   // da -> Map(a -> peso)
+    const add = (a, b, w) => { if (a === b) return; if (!out.has(a)) out.set(a, new Map()); const m = out.get(a); m.set(b, (m.get(b) || 0) + w); };
+    const g = {
+      opened: new Set(), add,
+      async open(id, radio) {
+        if (g.opened.has(id)) return;
+        g.opened.add(id);
+        const [rel, mix] = await Promise.all([relatedTo(id).catch(() => []), radio ? radioOf(id).catch(() => []) : []]);
+        rel.forEach((b, i) => add(id, b, 1 - .6 * i / Math.max(rel.length, 1)));
+        mix.forEach(([b, c]) => add(id, b, .4 * Math.sqrt(c)));
+        // legami scelti a mano
+        for (const [a, b] of edges) if (a === id) add(a, b, 1.1); else if (b === id) add(b, a, .6);
+      },
+      heard(r, id, scenes) {
+        const near = new Set(), fake = new Set(scenes.filter(x => x[0] === r).map(x => x[1]));
+        for (const a of out.get(r)?.keys() || []) if (!fake.has(a)) { near.add(a); for (const b of out.get(a)?.keys() || []) near.add(b); }
+        const his = [...out.get(id)?.keys() || []], hit = his.filter(a => a === r || near.has(a)).length;
+        return near.has(id) ? 1 : his.length ? Math.min(1, .1 + 4 * hit / his.length) : .2;
+      },
+      // il legame conta anche al contrario, la metà: se è reciproco vale di più
+      weight: (a, b) => (out.get(a)?.get(b) || 0) + .5 * (out.get(b)?.get(a) || 0),
+      links() {
+        const all = new Map(), put = (a, b) => { if (!all.has(a)) all.set(a, new Map()); if (!all.get(a).has(b)) all.get(a).set(b, g.weight(a, b)); };
+        for (const [a, m] of out) for (const b of m.keys()) { put(a, b); put(b, a); }
+        return all;
+      },
+    };
+    return g;
+  }
+
+  /* ---------- 2. cammino ---------- */
+  function walk(links, start) {
+    const ids = [...links.keys()], at = new Map(ids.map((id, i) => [id, i])), n = ids.length;
+    const rows = ids.map(id => { const m = [...links.get(id)], t = m.reduce((s, x) => s + x[1], 0); return m.map(([b, w]) => [at.get(b), w / t]); });
+    const r0 = new Float64Array(n);
+    for (const [id, w] of start) if (at.has(id)) r0[at.get(id)] = w;
+    let p = r0.slice();
+    for (let s = 0; s < P.steps; s++) {
+      const q = new Float64Array(n);
+      for (let i = 0; i < n; i++) if (p[i]) for (const [j, w] of rows[i]) q[j] += p[i] * w;
+      for (let i = 0; i < n; i++) q[i] = (1 - P.restart) * q[i] + P.restart * r0[i];
+      p = q;
+    }
+    return new Map(ids.map((id, i) => [id, p[i]]));
+  }
+  // vicinanza a ogni radice, da 0 a 1, tolto il vantaggio di chi è vicino a tutti
+  function closeness(links, roots) {
+    const all = walk(links, [...links.keys()].map(id => [id, 1 / links.size])), mine = new Set(roots);
+    return roots.map(r => {
+      const p = walk(links, [[r, 1]]), out = new Map();
+      let top = 0;
+      for (const [id, v] of p) { const x = v / all.get(id) ** P.hub; out.set(id, x); if (!mine.has(id)) top = Math.max(top, x); }
+      for (const [id, x] of out) out.set(id, Math.min(1, x / (top || 1)));
+      return out;
+    });
+  }
+  function together(maps, id) {
+    const v = maps.map(m => m.get(id) || 0), top = Math.max(0, ...v);
+    return top + P.many * (v.reduce((a, b) => a + b, 0) - top);
+  }
+
+  /* ---------- 3. generi ---------- */
+  async function sparql(q, ms = 12000) {
+    const r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' }, signal: AbortSignal.timeout(ms) });
+    if (!r.ok) throw new Error(r.status);
+    return (await r.json()).results.bindings;
+  }
+  async function patient(job) {
+    for (let i = 0; ; i++) try { return await job(); } catch (e) { if (i >= 1) throw e; await wait(1500); }
+  }
+  const ODD = /^(art|religious|popular|revolutionary song|vocal|traditional folk song|bard song|music|song|spoken word poetry|classical|instrumental|children's|film score|soundtrack)$/i;
+  const facts = new Map();    // id -> { genres, since }
+  const MUSIC = /\b(band|musician|singer|rapper|producer|composer|duo|trio|group|songwriter|DJ|musical|artist|guitarist|pianist|cellist|organist|project|collective)\b/i;
+  async function learn(ids) {
+    const unsure = new Set();
+    const ask = async (pairs, byItem) => {
+      await pool(chunks(pairs, 120), 3, async part => {
+        const vals = part.map(([id, item]) => byItem ? `("${id}" wd:${item})` : `"${id}"`).join(' ');
+        const rows = await patient(() => sparql(`SELECT ?dz (GROUP_CONCAT(DISTINCT ?gl;separator="|") AS ?g) (MIN(?y) AS ?since) WHERE { VALUES ${byItem ? '(?dz ?a)' : '?dz'} { ${vals} } ${byItem ? '' : '?a wdt:P2722 ?dz.'} OPTIONAL { ?a wdt:P136 ?gg. ?gg rdfs:label ?gl. FILTER(lang(?gl)="en") } OPTIONAL { { ?a wdt:P571 ?d } UNION { ?a wdt:P2031 ?d } BIND(YEAR(?d) AS ?y) } } GROUP BY ?dz`)).catch(() => null);
+        // senza risposta non si sa: non va ricordato come "nessun genere"
+        if (!rows) return part.forEach(x => unsure.add(x[0]));
+        for (const r of rows) {
+          const genres = [...new Set((r.g?.value || '').split('|').filter(Boolean).map(genreName))].filter(g => !ODD.test(g));
+          const f = { genres, since: +r.since?.value || 0, sure: !byItem };
+          if (genres.length || !byItem) { facts.set(+r.dz.value, f); keep('g' + r.dz.value, [f.genres, f.since, f.sure]); }
+        }
+      });
+    };
+    const need = ids.filter(id => {
+      if (facts.has(id)) return false;
+      const v = held('g' + id);
+      if (v) facts.set(id, { genres: v[0], since: v[1], sure: v[2] });
+      return !v;
+    });
+    if (!need.length) return;
+    await ask(need.map(id => [id]));
+    // chi non ha l'ID Deezer su Wikidata si cerca per nome, controllando che sia un musicista
+    const lost = need.filter(id => !facts.get(id)?.genres.length && people.get(id)), want = new Map();
+    for (const id of lost) for (const t of ['', ' (band)', ' (musician)', ' (singer)', ' (rapper)', ' (group)', ' (duo)']) want.set(people.get(id).name + t, id);
+    const found = new Map();
+    await pool(chunks([...want.keys()].filter(t => !/[|#<>[\]{}]/.test(t)), 50), 3, async titles => {
+      const { pages = [], redirects = [], normalized = [] } = await wiki('en', { titles: titles.join('|'), redirects: 1, prop: 'pageprops|description', ppprop: 'wikibase_item' });
+      const back = new Map();
+      for (const t of titles) { let x = normalized.find(n => n.from === t)?.to || t; x = redirects.find(n => n.from === x)?.to || x; back.set(x, want.get(t)); }
+      for (const p of pages) if (p.pageprops?.wikibase_item && MUSIC.test(p.description || '') && !/album|song|film/i.test(p.description)) {
+        const id = back.get(p.title);
+        if (id && norm(p.title.replace(/\s*\(.*$/, '')) === norm(people.get(id).name)) found.set(id, p.pageprops.wikibase_item);
+      }
+    });
+    if (found.size) await ask([...found], true);
+    for (const id of need) if (!facts.has(id) && !unsure.has(id)) { facts.set(id, { genres: [], since: 0 }); keep('g' + id, [[], 0, false]); }
+  }
+
+  // la scena di un disco: lega l'albero a quell'album, non a tutta la carriera dell'artista
+  const WIDE = /^(rock|pop|jazz|hip hop|electronic|folk|classical|r&b|soul|blues|metal|alternative|alternative rock|indie rock|dance|experimental|avant-garde|pop rock|hard rock|heavy metal|soft rock|rock and roll|edm|country)$/i;
+  async function scene(s) {
+    const pick = s.genres.filter(g => !WIDE.test(g)).slice(0, 4);
+    if (!pick.length) return [];
+    let v = held('s' + s.alb);
+    if (!v) {
+      // dal nome del genere al suo identificativo, passando dalla sua voce su Wikipedia
+      const { pages = [] } = await wiki('en', { titles: pick.flatMap(g => { const l = g[0] + g.slice(1).toLowerCase(); return [l, l + ' music']; }).join('|'), redirects: 1, prop: 'pageprops|description', ppprop: 'wikibase_item' });
+      const ids = [...new Set(pages.filter(p => p.pageprops?.wikibase_item && /music|genre/i.test(p.description || '')).map(p => p.pageprops.wikibase_item))];
+      if (!ids.length) return [];
+      const rows = await sparql(`SELECT ?a (SAMPLE(?d) AS ?dz) (SAMPLE(?l) AS ?name) (COUNT(DISTINCT ?g) AS ?k) (SAMPLE(?s) AS ?links) (MIN(?y) AS ?since) (GROUP_CONCAT(DISTINCT ?c) AS ?from) WHERE { VALUES ?g { ${ids.map(i => 'wd:' + i).join(' ')} } ?a wdt:P136 ?g; wdt:P2722 ?d; wikibase:sitelinks ?s; rdfs:label ?l. FILTER(lang(?l)="en" && ?s > 2) OPTIONAL { { ?a wdt:P495 ?c } UNION { ?a wdt:P27 ?c } } OPTIONAL { { ?a wdt:P571 ?b } UNION { ?a wdt:P2031 ?b } BIND(YEAR(?b) AS ?y) } } GROUP BY ?a ORDER BY DESC(?k) DESC(?links) LIMIT 900`, 10000);
+      const all = rows.map(r => ({ dz: +r.dz.value, name: r.name.value, k: +r.k.value, links: +r.links.value, since: +r.since?.value || 0, from: (r.from?.value || '').split(' ').filter(Boolean) }));
+      const me = all.find(a => a.dz === s.dz) || all.find(a => norm(a.name) === norm(s.artist)) || { from: [], since: +s.year || 0 };
+      const worth = a => a.k + (a.from.some(c => me.from.includes(c)) ? .9 : 0) + (me.since && a.since ? .6 * Math.exp(-Math.abs(a.since - me.since) / 8) : 0) + .12 * Math.log(a.links + 1);
+      v = all.filter(a => a.dz !== s.dz && norm(a.name) !== norm(s.artist)).sort((a, b) => worth(b) - worth(a)).slice(0, 16).map(a => [a.dz, a.name]);
+      keep('s' + s.alb, v);
+    }
+    v.forEach(a => meet(a[0], a[1]));
+    return v.map(a => a[0]);
+  }
+
+  // un genere è fatto anche di parole: "ambient techno" somiglia ad "ambient" e a "techno"
+  const parts = g => { const w = g.toLowerCase().split(/[\s-]+/).filter(x => x.length > 2 && x !== 'music' && x !== 'and'); return w.length > 1 ? [g, ...w.map(x => '~' + x)] : [g, '~' + w[0]]; };
+  function Taste(ids, extra = new Map()) {
+    const wrong = new Set(), of = id => extra.get(id) || (wrong.has(id) ? [] : facts.get(id)?.genres) || [], seen = new Map();
+    const known = ids.filter(id => of(id).length);
+    for (const id of known) for (const t of new Set(of(id).flatMap(parts))) seen.set(t, (seen.get(t) || 0) + 1);
+    const rare = t => Math.log(1 + (known.length + 1) / ((seen.get(t) || 0) + 1));
+    const unit = v => { const l = Math.hypot(...v.values()) || 1; for (const [k, x] of v) v.set(k, x / l); return v; };
+    const own = new Map();
+    for (const id of known) {
+      const v = new Map();
+      for (const t of of(id).flatMap(parts)) v.set(t, Math.max(v.get(t) || 0, rare(t) * (t[0] === '~' ? .6 : 1)));
+      own.set(id, unit(v));
+    }
+    const dot = (a, b) => { let s = 0; for (const [k, x] of a) s += x * (b.get(k) || 0); return s; };
+    return {
+      rare, of, own,
+      fits(genres, id) { const v = own.get(id); return !v || dot(unit(new Map(genres.flatMap(parts).map(t => [t, rare(t)]))), v) > .12; },
+      // senza generi si prende in prestito la media dei vicini; solo per i calcoli, mai a schermo
+      lend(links) {
+        const around = id => {
+          const v = new Map();
+          for (const [b, w] of links.get(id)) if (of(b).length && own.has(b)) for (const [k, x] of own.get(b)) v.set(k, (v.get(k) || 0) + x * w);
+          return v.size ? unit(v) : null;
+        };
+        // trovato solo per nome e senza niente in comune coi vicini: è un omonimo
+        for (const id of ids) if (own.has(id) && !extra.has(id) && !facts.get(id)?.sure && links.get(id)) { const v = around(id); if (v && dot(v, own.get(id)) < .15) wrong.add(id); }
+        for (const id of wrong) own.delete(id);
+        for (const id of ids) if (!own.has(id) && links.get(id)) { const v = around(id); if (v) { v.lent = true; own.set(id, v); } }
+      },
+      like(a, b) {
+        const x = own.get(a), y = own.get(b);
+        if (!x || !y) return .3;
+        return dot(x, y) * (x.lent || y.lent ? .85 : 1);
+      },
+    };
+  }
+
+  /* ---------- 5. album ---------- */
+  const NOT_ALBUM = new RegExp('\\b(' + ['live', 'best of', 'the best', 'remix(es|ed)?', 'greatest', 'hits?', 'antholog(y|ie)', 'antologia', 'collection', 'collected', 'collezione', 'singles', 'soundtrack', 'ost', 'bbc', 'sessions?', 'instrumentals?', 'karaoke', 'demos?', 'b-sides', 'rarities', 'commentary', 'unplugged', 'very best', 'essentials?', 'definitive', 'ultimate', 'platinum', 'complete', 'box ?set', 'original album', 'playlist', 'nonstop', 'non stop', 'megamix', 'compilation', 'raccolta', 'success[io]', 'il meglio', 'mio meglio', 'i grandi', 'le pi[uù] belle', 'le canzoni', 'tutt[oi]', 'in concerto', 'dal vivo', 'en vivo', 'en concert', 'grandes [eé]xitos', 'the story', 'friends for', 'and friends', 'reworks?', 'revisited', 'tribute', 'acapellas?', 'slowed', 'sped up', '20 \\w+ \\w+'].join('|') + ')\\b|^tutto|& friends|nonstop|^gold$', 'i');
+  async function albumsOf(id) {
+    let v = held('a' + id);
+    if (!v) {
+      v = (await deezer(`artist/${id}/albums?limit=100`)).data.filter(x => x.record_type !== 'single' && x.record_type !== 'compile' && !NOT_ALBUM.test(x.title))
+        .sort((a, b) => b.fans - a.fans).slice(0, 25).map(x => [x.id, x.title, x.cover_xl, x.fans, x.release_date, x.record_type]);
+      keep('a' + id, v);
+    }
+    const seen = new Map();
+    for (const [alb, title, cover, fans, date, type] of v) {
+      const k = bare(title), x = seen.get(k);
+      if (!x) seen.set(k, { alb, title, cover, fans, date, type, dz: id });
+      // tra due edizioni resta il titolo più pulito, con la data più vecchia
+      else { if (title.length < x.title.length) Object.assign(x, { alb, title, cover }); if (date && date < x.date) x.date = date; }
+    }
+    const all = [...seen.values()], full = all.filter(x => x.type === 'album');
+    return (full.length ? full : all).slice(0, 7);
+  }
+  const tidy = t => t.replace(/\s*[([][^)\]]*(remaster|edition|deluxe|version|reissue|anniversary|expanded|explicit|bonus)[^)\]]*[)\]]/gi, '').replace(/\s+-\s+(EP|Single)$/i, '').trim() || t;
+  const small = t => t.replace(/(?<=\S\s)(In|The|Of|And|To|A|An|For|On|At|By|With|From|Or|As|But|Into)(?=\s)/g, w => w.toLowerCase());
+
+  /* ---------- Wikipedia: recensioni e generi ---------- */
+  function template(text, name) {
+    const m = name.exec(text);
+    if (!m) return null;
+    const bits = [];
+    let depth = 0, cur = '';
+    for (let i = m.index; i < text.length; i++) {
+      const two = text.substr(i, 2);
+      if (two === '{{' || two === '[[') { depth++; cur += two; i++; }
+      else if (two === '}}' || two === ']]') { depth--; i++; if (!depth) break; cur += two; }
+      else if (text[i] === '|' && depth === 1) { bits.push(cur); cur = ''; }
+      else cur += text[i];
+    }
+    bits.push(cur);
+    const out = {};
+    for (const p of bits.slice(1)) {
+      const k = p.indexOf('=');
+      if (k > 0) out[p.slice(0, k).trim().toLowerCase()] = p.slice(k + 1).trim();
+    }
+    return out;
+  }
+  const unlink = s => s.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1');
+  const plain = s => unlink(s || '').replace(/\{\{[^{}]*\}\}/g, '').replace(/<[^>]+>/g, ' ').replace(/'{2,}/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  function grade(raw) {
+    const m = raw.match(/\{\{\s*(?:rating|stars?)\s*\|\s*([\d.]+)\s*\|\s*(\d+)/i) || plain(raw).match(/([\d.]+)\s*\/\s*(\d+)/);
+    if (m && +m[2] && +m[1] <= +m[2]) return { text: `${m[1]}/${m[2]}`, pct: m[1] / m[2] * 100 };
+    const letter = plain(raw).match(/^[A-F][+\-–−]?$/);
+    return letter ? { text: letter[0] } : null;
+  }
+  function readPage(wt) {
+    const text = wt.replace(/<!--[\s\S]*?-->/g, '').replace(/<ref[^>]*\/>/gi, '').replace(/<ref[\s\S]*?<\/ref>/gi, '');
+    const box = template(text, /\{\{\s*infobox album/i) || {}, rate = template(text, /\{\{\s*(?:album|music) (?:ratings|reviews)/i) || {}, reviews = [];
+    for (let i = 1; i < 25; i++) {
+      const g = rate[`rev${i}`] && grade(rate[`rev${i}score`] || '');
+      if (g) reviews.push({ by: plain(rate[`rev${i}`]), ...g });
+    }
+    const mc = grade(rate.mc || ''), nums = reviews.filter(r => r.pct != null);
+    const score = nums.length ? { value: Math.round(nums.reduce((a, r) => a + r.pct, 0) / nums.length), of: nums.length }
+      : mc ? { value: Math.round(mc.pct), of: 0 } : null;
+    const links = (box.genre || '').match(/\[\[[^\]]+\]\]/g) || [];
+    return { box, score, reviews: reviews.map(({ by, text }) => ({ by, text })), genres: [...new Set(links.map(l => genreName(plain(l))))].filter(g => g.length < 32),
+      year: (plain(box.released) + (box.released || '')).match(/\b(?:19|20)\d\d\b/)?.[0] };
+  }
+  const pack = d => ({ score: d.score, reviews: d.reviews, wikiGenres: d.genres.slice(0, 6), wikiYear: d.year });
+  // tanti album in poche richieste: prima solo le descrizioni ("1996 studio album by Swans"), poi il testo
+  async function criticise(list) {
+    const todo = [], want = new Map();
+    for (const x of list) {
+      const v = held('w' + x.alb);
+      if (v !== undefined) { if (v) Object.assign(x, v); continue; }
+      todo.push(x);
+      const t = tidy(x.title), a = people.get(x.dz)?.name || x.artist;
+      for (const s of new Set([t, small(t)])) for (const e of x.type === 'ep' ? ['', ' (EP)', ` (${a} EP)`] : ['', ' (album)', ` (${a} album)`]) {
+        const k = s + e;
+        if (/[|#<>[\]{}]/.test(k)) continue;
+        if (!want.has(k)) want.set(k, []);
+        want.get(k).push([x, a]);
+      }
+    }
+    const page = new Map();
+    await pool(chunks([...want.keys()], 50), 4, async titles => {
+      const { pages = [], redirects = [], normalized = [] } = await wiki('en', { titles: titles.join('|'), redirects: 1, prop: 'description|info' });
+      const back = new Map();
+      for (const t of titles) { let x = normalized.find(n => n.from === t)?.to || t; x = redirects.find(n => n.from === x)?.to || x; back.set(x, [...(back.get(x) || []), ...want.get(t)]); }
+      for (const p of pages) for (const [x, a] of back.get(p.title) || [])
+        if (/\b(album|EP|mixtape|extended play)\b/i.test(p.description || '') && norm(p.description).includes(norm(a))) {
+          x.kind = /compilation|greatest|live album|box set|soundtrack|remix/i.test(p.description) ? 'no' : 'si';
+          x.weight = p.length / 1000;
+          page.set(x, p.title);
+        }
+    });
+    // chi non c'è in inglese spesso c'è in italiano: ne bastano la conferma e l'anno
+    const more = new Map();
+    for (const x of todo) if (!page.has(x)) { const t = tidy(x.title), a = people.get(x.dz)?.name || x.artist; for (const k of [t, `${t} (album)`, `${t} (${a})`, small(t)]) if (!/[|#<>[\]{}]/.test(k)) more.set(k, [...(more.get(k) || []), [x, a]]); }
+    await pool(chunks([...more.keys()], 50), 4, async titles => {
+      const { pages = [], redirects = [], normalized = [] } = await wiki('it', { titles: titles.join('|'), redirects: 1, prop: 'description|info' });
+      const back = new Map();
+      for (const t of titles) { let x = normalized.find(n => n.from === t)?.to || t; x = redirects.find(n => n.from === x)?.to || x; back.set(x, [...(back.get(x) || []), ...more.get(t)]); }
+      for (const p of pages) for (const [x, a] of back.get(p.title) || []) if (/\b(album|EP|mixtape|raccolta)\b/i.test(p.description || '') && norm(p.description).includes(norm(a))) {
+        x.kind = /raccolta|dal vivo|live|colonna sonora|remix/i.test(p.description) ? 'no' : 'si';
+        x.weight = p.length / 600;
+        x.wikiYear ||= p.description.match(/\b(19|20)\d\d\b/)?.[0];
+      }
+    });
+    // il testo intero serve solo per i tre più promettenti di ogni artista
+    const open = new Set();
+    for (const dz of new Set(todo.map(x => x.dz))) {
+      const mine = todo.filter(x => x.dz === dz), top = Math.log(Math.max(...mine.map(x => x.fans || 0), 1) + 2);
+      mine.filter(x => page.has(x) && x.kind !== 'no').sort((a, b) => worth(b, top) - worth(a, top)).slice(0, 3).forEach(x => open.add(page.get(x)));
+    }
+    await pool(chunks([...open], 12), 4, async titles => {
+      const { pages = [] } = await wiki('en', { titles: titles.join('|'), prop: 'revisions', rvprop: 'content', rvslots: 'main' });
+      for (const p of pages) {
+        const d = readPage(p.revisions?.[0]?.slots?.main?.content || '');
+        if (d.box.artist) for (const [x, t] of page) if (t === p.title) { Object.assign(x, pack(d)); x.read = true; }
+      }
+    });
+    for (const x of todo) keep('w' + x.alb, x.read || x.kind ? { score: x.score, reviews: x.reviews, wikiGenres: x.wikiGenres, wikiYear: x.wikiYear, kind: x.kind, weight: x.weight, read: x.read } : null);
+  }
+  // una voce lunga su Wikipedia è il segno di un disco che conta
+  const worth = (x, top) => Math.log((x.fans || 0) + 2) / top + (x.kind === 'si' ? .2 + .28 * Math.min(1.6, Math.log(1 + (x.weight || 0) / 4)) : 0) + (x.score && x.score.of !== 1 ? .5 * (x.score.value - 72) / 28 : 0);
+  // l'album migliore tra i più seguiti, dopo aver controllato che sia proprio suo e che non sia una raccolta
+  async function choose(list, taste) {
+    const top = Math.log(Math.max(...list.map(x => x.fans), 1) + 2);
+    for (const x of list.filter(x => x.kind !== 'no').sort((a, b) => worth(b, top) - worth(a, top))) {
+      // omonimi: i generi del disco devono c'entrare qualcosa con l'artista o con i suoi vicini
+      if (x.wikiGenres?.length && !facts.get(x.dz)?.sure && !taste.fits(x.wikiGenres, x.dz)) continue;
+      if (x.kind === 'si' && x.wikiGenres?.length) return x;   // Wikipedia ha già detto di chi è e che cos'è
+      let v = held('d' + x.alb);
+      if (!v) { const d = await deezer('album/' + x.alb); v = [d.artist.id, (d.contributors || []).map(c => c.id), d.nb_tracks, (d.genres?.data || []).map(g => g.name), d.duration]; keep('d' + x.alb, v); }
+      const [who, all, tracks, genres, long] = v;
+      if (who !== x.dz && !all.includes(x.dz)) continue;
+      if (x.kind !== 'si' && (tracks > 26 || long > 6600)) continue;
+      if (tracks < 3 && long < 1200) continue;
+      x.broad = [...new Set(genres.map(g => BROAD[g] ?? g))].filter(Boolean);
+      return x;
+    }
+    return null;
+  }
+  // i generi di Deezer sono larghi: si usano solo quando non c'è di meglio
+  const BROAD = { 'Electro': 'Electronic', 'Rap/Hip Hop': 'Hip Hop', 'Alternative': 'Alternative', 'Films/Games': '', 'Kids': '', 'Classical': 'Classical', 'Singer & Songwriter': 'Singer-Songwriter', 'Techno/House': 'Techno', 'Chill Out/Trip-Hop/Lounge': 'Downtempo', 'Indie Pop/Folk': 'Indie Pop', 'Indie Rock/Rock pop': 'Indie Rock', 'International Pop': 'Pop', 'Metal': 'Metal', 'Film Scores': '', 'Dance': 'Dance' };
+
+  /* ---------- 6. albero ---------- */
+  const JUNK = /^(various artists?|soundtrack|cast|karaoke|the karaoke|artisti vari|multi.?interpr)/i;
+  const fame = id => Math.log10((people.get(id)?.fans ?? 800) + 10);
+  let last = null;     // il grafo dell'ultima crescita, per scavare ancora
+
+  function judge(g, roots, no, own) {
+    const links = g.links(), taste = Taste([...links.keys()], own);
+    taste.lend(links);
+    // se di quel disco si conoscono i generi, i vicini dell'artista contano quanto gli somigliano
+    for (const r of roots) if (own?.has(r) && links.has(r)) for (const [c, w] of links.get(r)) {
+      const k = taste.own.has(c) ? .3 + 1.5 * taste.like(r, c) : .75;
+      links.get(r).set(c, w * k);
+      links.get(c).set(r, links.get(c).get(r) * k);
+    }
+    const near = closeness(links, roots), far = no.filter(id => links.has(id)), bad = far.length ? closeness(links, far) : [];
+    const aim = roots.reduce((s, r) => s + fame(r), 0) / roots.length - P.below;
+    // somiglianza di genere con le radici più vicine; chi non ha generi noti resta neutro
+    const kin = new Map();
+    for (const id of links.keys()) if (taste.own.has(id)) {
+      let w = 0, s = 0;
+      roots.forEach((root, i) => { if (!taste.own.has(root)) return; const k = (near[i].get(id) || 0) ** 2 + 1e-9; w += k; s += k * taste.like(root, id); });
+      if (w) kin.set(id, s / w);
+    }
+    const all = [...kin.values()], mid = all.reduce((a, b) => a + b, 0) / (all.length || 1), wide = Math.sqrt(all.reduce((a, b) => a + (b - mid) ** 2, 0) / (all.length || 1)) || 1;
+    const prize = id => {
+      const r = Math.max(0, together(near, id) - P.dislike * together(bad, id));
+      const z = kin.has(id) ? Math.max(-2, Math.min(2, (kin.get(id) - mid) / wide)) : 0;
+      return r ** P.rel * Math.exp(P.genre * z);
+    };
+    // quanto la fama di un artista è giusta a una certa distanza da te
+    const deep = (id, depth) => {
+      const d = fame(id) - (aim - P.step * (depth - 1));
+      return 1 - P.deep + P.deep * Math.max(.08, Math.exp(-d * d / (2 * (d > 0 ? .7 : 1.1) ** 2)));
+    };
+    return { links, near, taste, prize, deep };
+  }
+  function plant({ links, taste, prize, deep }, roots, pool, size) {
+    const tree = new Map(), titles = new Set(), out = [], kids = new Map(), weight = new Map();
+    for (const r of roots) tree.set(r, { depth: 0, root: r });
+    const value = new Map(pool.map(c => [c.dz, prize(c.dz) * (c.score && c.score.of !== 1 ? 1 + .35 * Math.max(-1, Math.min(1, (c.score.value - 74) / 26)) : 1)]));
+    const left = new Map(pool.filter(c => !tree.has(c.dz)).map(c => [c.dz, c])), strongest = new Map();
+    const room = d => d === 0 ? (roots.length < 3 ? 5 : 4) : d === 1 ? 3 : 2;
+    const share = size / roots.length;   // quanto spetta a ogni radice
+    while (out.length < size && left.size) {
+      let best = null;
+      for (const [p, at] of tree) {
+        const mine = kids.get(p) || [];
+        if (at.depth >= 5 || mine.length >= room(at.depth) || !links.has(p)) continue;
+        if (!strongest.has(p)) strongest.set(p, Math.max(...links.get(p).values()));
+        for (const [c, w] of links.get(p)) {
+          if (!left.has(c)) continue;
+          const bond = .55 * w / strongest.get(p) + .45 * Math.min(1, 1.5 * taste.like(p, c));
+          const crowd = mine.length ? 1 - .3 * Math.max(...mine.map(k => taste.like(k, c))) : 1;   // fratelli diversi tra loro
+          const fair = 1 / (1 + 2 * Math.max(0, (weight.get(at.root) || 0) / share - .6));          // ogni radice cresce
+          const v = value.get(c) * deep(c, at.depth + 1) * bond ** .8 * crowd * fair * .8 ** at.depth;
+          if (!best || v > best.v) best = { v, p, c, at };
+        }
+      }
+      if (!best) break;
+      const { p, c, at } = best, title = left.get(c).title && bare(left.get(c).title);
+      // lo stesso disco firmato da due artisti entra una volta sola
+      if (title && titles.has(title)) { left.delete(c); continue; }
+      titles.add(title);
+      tree.set(c, { depth: at.depth + 1, root: at.root });
+      kids.set(p, [...(kids.get(p) || []), c]);
+      weight.set(at.root, (weight.get(at.root) || 0) + 1);
+      out.push({ ...left.get(c), up: p, root: at.root });
+      left.delete(c);
+    }
+    return out;
+  }
+
+  const list = a => a.length < 2 ? a[0] : a.slice(0, -1).join(', ') + (' and ') + a.at(-1);
+  const heard = (dz, album, j) => [...new Set([...(album || []), ...j.taste.of(dz)])];
+  // la nota dice perché è lì, e solo cose vere
+  function why(c, roots, { near, taste, ...j }, upAlbum) {
+    const up = people.get(c.up).name, mine = heard(c.up, upAlbum, { taste });
+    const common = heard(c.dz, c.wikiGenres, { taste }).filter(g => mine.includes(g)).sort((a, b) => taste.rare(b) - taste.rare(a)).slice(0, 2);
+    // si dice solo quando unisce due gusti lontani: tra artisti già vicini è ovvio
+    const apart = i => (near[i].get(c.root) || 0) < .3 && (near[roots.indexOf(c.root)]?.get(roots[i]) || 0) < .3;
+    const from = roots.filter((r, i) => r !== c.root && near[i].get(c.dz) > .3 && apart(i)).map(r => people.get(r).name).slice(0, 2);
+    return (common.length ? `Like ${up}: ${list(common.map(x => x.toLowerCase()))}.` : `Close to ${up.replace(/\.$/, '')}.`) + (from.length ? ` You also get here from ${list(from)}.` : '');
+  }
+  const outfit = (found, roots, j) => found.map(c => dress(c, roots, j, found.find(x => x.dz === c.up)?.wikiGenres));
+  function dress(c, roots, j, upAlbum) {
+    const f = { genres: j.taste.of(c.dz), since: facts.get(c.dz)?.since || 0 }, up = j.taste.of(c.up), own = c.wikiGenres?.length ? c.wikiGenres
+      : f.genres.length ? [...f.genres].sort((a, b) => (up.includes(b) ? 5 : 0) + j.taste.rare(b) - (up.includes(a) ? 5 : 0) - j.taste.rare(a)).slice(0, 5) : c.broad || [];
+    // le date di Deezer sono spesso ristampe: valgono solo per chi ha cominciato da poco
+    const year = c.wikiYear || (f.since >= 2005 && c.date ? c.date.slice(0, 4) : '');
+    const n = { id: 'ar-' + c.dz, alb: c.alb, dz: c.dz, artist: people.get(c.dz).name, title: tidy(c.title), cover: c.cover, year, genres: own, score: c.score || null, reviews: c.reviews || [], read: !!c.read, up: c.up };
+    n.note = why(c, roots, j, upAlbum);
+    return n;
+  }
+
+  // i migliori di ogni radice a turno: un gusto forte non deve mangiarsi gli altri
+  function shortlist(j, skip, size) {
+    const ids = [...j.links.keys()].filter(id => !skip.has(id) && !JUNK.test(people.get(id)?.name || 'various artists'))
+      .map(id => [id, j.prize(id) * Math.max(j.deep(id, 1), j.deep(id, 3))]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    const turns = j.near.map(() => []), out = [];
+    // "John Coltrane Quartet" è sempre John Coltrane
+    const names = [...skip].map(id => norm(people.get(id)?.name || '')).filter(Boolean);
+    const twin = (a, b) => a === b || (a.length > b.length ? a.includes(b) && b.length > 8 : b.includes(a) && a.length > 8);
+    for (const id of ids) {
+      const me = norm(people.get(id).name);
+      if (me && names.some(n => twin(n, me))) continue;
+      names.push(me);
+      const v = j.near.map(m => m.get(id) || 0); turns[v.indexOf(Math.max(...v))].push(id); }
+    for (let i = 0; out.length < size && turns.some(t => t[i]); i++) for (const t of turns) if (t[i]) out.push(t[i]);
+    return out.slice(0, Math.ceil(size));
+  }
+  async function harvest(j, skip, size, say) {
+    await pool(shortlist(j, skip, size * 1.5), 10, fansOf);
+    const best = shortlist(j, skip, size * 1.6).filter(id => (people.get(id).fans ?? 0) >= 25).slice(0, Math.ceil(size * 1.35));
+    say?.('bozza', best);
+    let done = 0;
+    const shelves = (await pool(best, 10, async id => { const a = await albumsOf(id); say?.('album', ++done, best.length); return a; })).filter(a => a?.length);
+    say?.('voti');
+    await criticise(shelves.flat()).catch(() => {});
+    return (await pool(shelves, 10, a => choose(a, j.taste))).filter(Boolean);
+  }
+
+  /* seeds: [{ dz, artist }], no: [dz], edges: [[dz, dz]] scritti a mano */
+  // con una chiave, i simili di Last.fm sono il segnale principale per ciò che ami
+  async function lastfm(g, root) {
+    const rows = await window.LastFM?.similar(people.get(root).name);
+    if (!rows) return;
+    await pool(rows, 6, async ([name, match]) => {
+      const key = 'n' + norm(name);
+      let hit = held(key);
+      if (hit === undefined) {
+        const a = (await deezer('search/artist?limit=5&q=' + encodeURIComponent(name))).data.find(a => norm(a.name) === norm(name));
+        hit = a ? [a.id, a.name, a.nb_fan] : null;
+        keep(key, hit);
+      }
+      if (!hit) return;
+      meet(hit[0], hit[1], hit[2]);
+      g.add(root, hit[0], .4 + 1.6 * Math.sqrt(match));
+    });
+  }
+
+  async function grow(seeds, { no = [], edges = [], say, sketch, size } = {}) {
+    const roots = [...new Set(seeds.map(s => s.dz).filter(Boolean))], g = Graph(edges), own = new Map(), mine = ++era, scenes = [];
+    const live = () => { if (mine !== era) throw new Error('superato'); };
+    for (const s of seeds) if (s.dz) {
+      meet(s.dz, s.main || s.artist);
+      // conta il disco che hai scelto, non tutta la carriera dell'artista
+      if (s.genres?.length && s.read) own.set(s.dz, [...new Set([...(own.get(s.dz) || []), ...s.genres])]);
+    }
+    size ||= Math.min(60, 20 + 9 * roots.length);
+    await Promise.all([
+      pool([...roots, ...no], 8, id => g.open(id, true)),
+      pool(seeds.filter(s => s.dz), 3, async s => (await scene(s).catch(() => [])).forEach((id, i) => { g.add(s.dz, id, 1.1 - .04 * i); scenes.push([s.dz, id, 1.1 - .04 * i]); })),
+      pool(roots, 6, fansOf),
+      pool(roots, 2, r => lastfm(g, r).catch(() => {})),
+    ]);
+    // si apre la mappa dove portano cammino e generi insieme, a due riprese
+    for (const n of [Math.min(26, 12 + 4 * roots.length), Math.min(18, 10 + 3 * roots.length)]) {
+      say?.('artisti', g.links().size);
+      await learn([...g.links().keys()]).catch(() => {});
+    live();
+      const j = judge(g, roots, no, own);
+      const next = [...j.links.keys()].filter(id => !g.opened.has(id)).map(id => [id, j.prize(id)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
+      await pool(next, 8, id => g.open(id, roots.length < 3 && j.near.some(m => m.get(id) > .5)));
+    }
+    // stesso genere ma pubblico tutto diverso: chi arriva dalla scena deve avere anche una strada fra gli ascoltatori
+    for (const [r, id, w] of scenes) g.add(r, id, w * (g.heard(r, id, scenes) - 1));
+    say?.('artisti', g.links().size);
+    await learn([...g.links().keys()]).catch(() => {});
+    live();
+    const j = judge(g, roots, no, own), skip = new Set([...roots, ...no]);
+    const found = await harvest(j, skip, size, (step, a, b) => {
+      if (step !== 'bozza') return say?.(step, a, b);
+      // prima i nomi, poi le copertine
+      sketch?.(plant(j, roots, a.map(dz => ({ dz })), size).map(c => ({ id: 'ar-' + c.dz, dz: c.dz, up: c.up, artist: people.get(c.dz).name, title: people.get(c.dz).name, cover: '', year: '', genres: facts.get(c.dz)?.genres.slice(0, 5) || [], score: null, reviews: [], note: '', draft: true })));
+    });
+    live();
+    const nodes = outfit(plant(j, roots, found, size), roots, j);
+    last = { g, roots, no, own };
+    return { nodes, artists: g.links().size };
+  }
+
+  // scava ancora da un album già nell'albero
+  async function dig(node, all, { roots, no = [], edges = [], size = 3 }) {
+    const g = last?.g || Graph(edges);
+    if (!last) { await pool([...new Set(all.map(n => n.dz).filter(Boolean))].slice(0, 30), 8, id => g.open(id, false)); }
+    const own = new Map([[node.dz, node.genres]].filter(x => node.read && x[1]?.length));
+    last = { g, roots, no };
+    meet(node.dz, node.artist);
+    await g.open(node.dz, true);
+    const near = closeness(g.links(), [node.dz])[0], taken = new Set([...all.map(n => n.dz), ...roots, ...no]);
+    const next = [...near].filter(([id]) => !g.opened.has(id) && !taken.has(id)).sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0]);
+    await pool(next, 5, id => g.open(id, false));
+    await fansOf(node.dz).catch(() => {});
+    await learn([...g.links().keys()]).catch(() => {});
+    const j = judge(g, [node.dz], no, own);
+    // ogni nuovo ramo parte da questo album, e scende
+    for (const id of j.links.keys()) if (!j.links.get(node.dz).has(id)) taken.add(id);
+    const found = await harvest(j, taken, 8);
+    return outfit(plant(j, [node.dz], found, size), [node.dz], j);
+  }
+
+  async function seed(alb) {
+    const d = await deezer('album/' + alb, true);
+    const s = { alb: d.id, dz: d.artist.id, title: tidy(d.title), artist: d.artist.name, cover: d.cover_xl, fans: 0, date: d.release_date };
+    meet(s.dz, s.artist);
+    return polish(s);
+  }
+  // voti, generi e anno di un album scelto a mano
+  async function polish(s) {
+    meet(s.dz, s.main || s.artist);
+    await Promise.all([criticise([s]).catch(() => {}), learn([s.dz]).catch(() => {})]);
+    const f = facts.get(s.dz) || { genres: [], since: 0 };
+    return { id: 'al-' + s.alb, alb: s.alb, dz: s.dz, artist: s.artist, title: s.title, cover: s.cover, year: s.wikiYear || (f.since >= 2005 && s.date ? s.date.slice(0, 4) : ''), genres: s.wikiGenres?.length ? s.wikiGenres : f.genres.slice(0, 5), score: s.score || null, reviews: s.reviews || [], read: !!s.read, note: '' };
+  }
+
+  return { P, JUNK, grow, dig, seed, polish, deezer: path => deezer(path, true), jsonp, wiki, norm, bare, tidy, readPage, plain, genreName, people, facts,
+    // per le prove
+    Graph, closeness, together, judge, learn, fansOf, pool, shortlist, scene, name: (id, n) => meet(id, n), forget() { store = {}; localStorage.removeItem(KEY); } };
+})();

@@ -320,6 +320,30 @@ const Engine = (() => {
     return v.map(a => a[0]);
   }
 
+  // la grande famiglia di un genere, dalla gerarchia di Wikidata ("sottoclasse di", fino in cima): plugg sta nell'hip hop,
+  // hyperpop nell'elettronica, nel pop e nella sperimentale. Un genere che Wikidata non conosce resta senza: ci pensa la pagina
+  const FAMILY = { 'hip hop': ['Q11401'], pop: ['Q37073'], 'r&b and soul': ['Q45981', 'Q131272', 'Q850412'], rock: ['Q11399'], electronic: ['Q9778'],
+    'classical and jazz': ['Q9730', 'Q8341'], folk: ['Q43343', 'Q205049'], experimental: ['Q1640319'], 'ambient and drone': ['Q193207', 'Q650316'] };
+  async function families(names) {
+    const out = new Map(), need = [], byQ = new Map(Object.entries(FAMILY).flatMap(([f, qs]) => qs.map(q => [q, f])));
+    for (const g of new Set(names)) { const v = held('f' + g); if (v) out.set(g, v); else need.push(g); }
+    await pool(chunks(need, 40), 2, async part => {
+      const vals = part.flatMap(g => [...new Set([g, g.toLowerCase(), g.toLowerCase() + ' music'])].map(n => `(${quote(n)}@en ${quote(g)})`)).join(' ');
+      // solo i generi arrivano a una di quelle cime per "sottoclasse di": chiedere anche "è un genere" rende la domanda troppo lenta.
+      // Un nome può indicare più generi ("R&B"): vale il più noto, quello con più pagine Wikipedia
+      const rows = await patient(() => sparql(`SELECT ?k ?g ?s (GROUP_CONCAT(DISTINCT STR(?top);separator=" ") AS ?t) WHERE { VALUES (?nm ?k) { ${vals} } ?g rdfs:label|skos:altLabel ?nm. VALUES ?top { ${[...byQ.keys()].map(q => 'wd:' + q).join(' ')} } ?g wdt:P279* ?top. ?g wikibase:sitelinks ?s. } GROUP BY ?k ?g ?s`)).catch(() => null);
+      if (!rows) return;   // senza risposta non si sa: non si ricorda niente
+      const best = new Map();
+      for (const r of rows) {
+        const x = { s: +r.s.value, t: r.t.value }, was = best.get(r.k.value);
+        if (!was || x.s > was.s) best.set(r.k.value, x);
+      }
+      const got = new Map([...best].map(([k, x]) => [k, [...new Set(x.t.split(' ').map(u => byQ.get(u.split('/').pop())).filter(Boolean))]]));
+      for (const g of part) { const v = got.get(g) || []; out.set(g, v); keep('f' + g, v); }
+    });
+    return out;
+  }
+
   // un genere è fatto anche di parole: "ambient techno" somiglia ad "ambient" e a "techno"
   const parts = g => { const w = g.toLowerCase().split(/[\s-]+/).filter(x => x.length > 2 && x !== 'music' && x !== 'and'); return w.length > 1 ? [g, ...w.map(x => '~' + x)] : [g, '~' + w[0]]; };
   function Taste(ids, extra = new Map()) {
@@ -705,10 +729,10 @@ const Engine = (() => {
   }
   const outfit = (found, j) => found.map(c => dress(c, j));
   function dress(c, j, upAlbum) {
-    const f = { genres: j.taste.of(c.dz), since: facts.get(c.dz)?.since || 0 }, up = j.taste.of(c.up), own = f.genres.length ? [...f.genres].sort((a, b) => (up.includes(b) ? 5 : 0) + j.taste.rare(b) - (up.includes(a) ? 5 : 0) - j.taste.rare(a)).slice(0, 5) : c.broad || [];
+    const f = { genres: j.taste.of(c.dz), since: facts.get(c.dz)?.since || 0 }, up = j.taste.of(c.up), all = f.genres.length ? [...f.genres].sort((a, b) => (up.includes(b) ? 5 : 0) + j.taste.rare(b) - (up.includes(a) ? 5 : 0) - j.taste.rare(a)) : c.broad || [], own = all.slice(0, 5);
     // le date di Deezer sono spesso ristampe: valgono solo per chi ha cominciato da poco
     const year = c.wikiYear || (f.since >= 2005 && c.date ? c.date.slice(0, 4) : '');
-    const n = { id: 'ar-' + c.dz, alb: c.alb, dz: c.dz, artist: people.get(c.dz).name, title: tidy(c.title), cover: c.cover, year, genres: own, score: c.score || null, reviews: c.reviews || [], read: !!c.read, up: c.up };
+    const n = { id: 'ar-' + c.dz, alb: c.alb, dz: c.dz, artist: people.get(c.dz).name, title: tidy(c.title), cover: c.cover, year, genres: own, tags: all, score: c.score || null, reviews: c.reviews || [], read: !!c.read, up: c.up };
     n.note = why(c, j, upAlbum);
     return n;
   }
@@ -815,10 +839,12 @@ const Engine = (() => {
     // i generi del disco prima di quelli dell'artista; quelli dell'artista solo se è proprio lui
     const f = !p.other && facts.get(s.dz) || { genres: [], since: 0 };
     const genres = p.genres?.length ? p.genres.slice(0, 5) : f.genres.length ? f.genres.slice(0, 5) : p.broad || [];
-    return { id: 'al-' + s.alb, alb: s.alb, dz: s.dz, artist: s.artist, title: s.title, cover: s.cover, year: s.wikiYear || (f.since >= 2005 && s.date ? s.date.slice(0, 4) : ''), genres, score: s.score || null, reviews: s.reviews || [], users: p.rating || undefined, read: !!s.read, note: '' };
+    // tutti i generi, per i filtri: anche i sottogeneri che sulla scheda non stanno
+    const tags = [...new Set([...genres, ...(p.genres || []), ...f.genres])];
+    return { id: 'al-' + s.alb, alb: s.alb, dz: s.dz, artist: s.artist, title: s.title, cover: s.cover, year: s.wikiYear || (f.since >= 2005 && s.date ? s.date.slice(0, 4) : ''), genres, tags, score: s.score || null, reviews: s.reviews || [], users: p.rating || undefined, read: !!s.read, note: '' };
   }
 
-  return { P, JUNK, grow, seed, polish, profile, language, users, deezer: path => deezer(path, true), jsonp, wiki, norm, bare, tidy, readPage, plain, genreName, people, facts,
+  return { P, JUNK, grow, seed, polish, profile, language, users, deezer: path => deezer(path, true), jsonp, wiki, norm, bare, tidy, readPage, plain, genreName, people, facts, FAMILY, families,
     // per le prove
     Graph, closeness, together, judge, grade, learn, fansOf, pool, shortlist, scene, name: (id, n) => meet(id, n), forget() { store = {}; localStorage.removeItem(KEY); } };
 })();

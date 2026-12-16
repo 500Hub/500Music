@@ -431,12 +431,12 @@ const chosen = () => (F.who ? 1 : 0) + (F.min ? 1 : 0) + F.dec.size + F.genre.si
 const filtering = () => !!F.q || chosen() > 0;
 function fitsRest(n) {
   const words = F.q.split(/\s+/).map(norm).filter(Boolean);
-  const hay = [n.title, n.artist, n.year, ...n.genres].map(norm);
+  const hay = [n.title, n.artist, n.year, ...tagsOf(n)].map(norm);
   if (!words.every(w => hay.some(h => h.includes(w)))) return false;
   return (!F.who || (F.who === 'start') === known(n)) && (!F.dec.size || F.dec.has(n.year.slice(0, 3)))
     && (!F.min || (n.score && n.score.of !== 1 && n.score.value >= F.min));
 }
-const fitsGenres = n => !F.genre.size || n.genres.some(g => F.genre.has(g));
+const fitsGenres = n => !F.genre.size || tagsOf(n).some(g => F.genre.has(g));
 const fits = n => fitsRest(n) && fitsGenres(n);
 const flip = (set, v) => { if (!set.delete(v)) set.add(v); };
 
@@ -619,7 +619,7 @@ function panel() {
     : [el('span', n.usersBusy ? 'looking for user ratings…' : 'no user ratings yet')]));
   // la descrizione è quella di Wikipedia, così com'è
   $('desc').textContent = n.ext || '';
-  $('tags').replaceChildren(...n.genres.map(t => {
+  $('tags').replaceChildren(...tagsOf(n).map(t => {
     const b = el('button', t, F.genre.has(t) ? 'on' : '');
     b.setAttribute('aria-pressed', F.genre.has(t));
     b.onclick = () => { flip(F.genre, t); filter(); };
@@ -702,6 +702,7 @@ async function growing(list, opts, set) {
     grown = stamp();
     say(r.nodes.length ? '' : 'nothing new from here');
     save();
+    sortGenres();
     const p = els.get(sel);
     if (p && !filtering()) look(p.tx + (opts.rest ? COL / 2 : 0), p.ty);
   } catch { if (me === turn) say('Deezer is not responding, reload in a moment'); }
@@ -842,24 +843,37 @@ audio.onended = stop;
 audio.ontimeupdate = () => document.documentElement.style.setProperty('--p', audio.currentTime / (audio.duration || 30));
 
 /* ---------- menu dei filtri ---------- */
-const FAMILIES = [
-  ['hip hop', /hip hop|\brap\b|\btrap\b|^rage$|grime|drill/i],
-  ['folk', /folk|primitivism|world|singer/i],
-  ['pop', /pop\b/i],
-  ['rock', /rock|punk|shoegaze|metal|psychedel|industrial|wave$(?<!vaporwave)|grunge|goth/i],
-  ['classical and jazz', /jazz|classical|minimalism|aleatoric|chamber|vocal|orchestr|opera/i],
-  ['experimental', /experimental|noise|collage|sampledelia|plunderphonics|avant|spoken|electroacoustic|concr[eè]te|improv/i],
-  ['ambient and drone', /ambient|drone|ethereal|new-age|organ/i],
-  ['electronic', /./],
-];
-const family = g => FAMILIES.find(f => f[1].test(g))[0];
+// le famiglie e chi ci sta dentro vengono dalla gerarchia dei generi di Wikidata (Engine.families), mai da una lista scritta qui.
+// Un genere che Wikidata non conosce va dove vanno i generi che contiene ("french house": house); se no, in "other"
+const FAMILIES = [...Object.keys(Engine.FAMILY), 'other'];
+const FAM = new Map();
+const tagsOf = n => n.tags?.length ? n.tags : n.genres || [];
+function family(g) {
+  const v = FAM.get(g);
+  if (v?.length) return v;
+  const words = ` ${g.toLowerCase().replace(/-/g, ' ')} `, by = [...FAM].filter(([k, f]) => f.length && k !== g && words.includes(` ${k.toLowerCase().replace(/-/g, ' ')} `)).flatMap(x => x[1]);
+  return by.length ? [...new Set(by)] : ['other'];
+}
+// chiede a Wikidata le famiglie dei generi nuovi nell'albero; a risposta arrivata, il menu aperto si rifà
+let sorting = null;
+async function sortGenres() {
+  const all = [...new Set(albumsNow().flatMap(tagsOf))].filter(g => !FAM.has(g));
+  if (!all.length || sorting) return sorting;
+  sorting = Engine.families(all).then(m => { for (const [g, v] of m) FAM.set(g, v); }, () => {}).finally(() => { sorting = null; });
+  await sorting;
+  if (flying() !== 'menu' || M.cat !== 'genre') return;
+  const f = M.fam;
+  M.cat = '';
+  showCat('genre');
+  if (f && genresOf(f).length) showFamily(f);
+}
 const DECADE = d => d + '0s';
 
 // tre livelli: categoria, voci, e per i generi la famiglia aperta
 const CATS = [['genre', 'genres'], ['dec', 'decade'], ['min', 'score'], ['who', 'role']];
 const M = { cat: 'genre', fam: '' };
 const albumsNow = () => nodes.filter(n => !n.draft);
-const genresOf = f => [...new Set(albumsNow().flatMap(n => n.genres))].filter(g => family(g) === f).sort((a, b) => a.localeCompare(b));
+const genresOf = f => [...new Set(albumsNow().flatMap(tagsOf))].filter(g => family(g).includes(f)).sort((a, b) => a.localeCompare(b));
 function choice(text, on, run, none) {
   const b = el('button', text, 'pick');
   Object.assign(b, { on, none, onclick: run });
@@ -883,7 +897,7 @@ const VALUES = {
   dec: () => [...new Set(albumsNow().map(n => n.year.slice(0, 3)).filter(Boolean))].sort().map(d => choice(DECADE(d), () => F.dec.has(d), () => { flip(F.dec, d); filter(); })),
   min: () => ['90', '80', '70', '60'].map(v => choice(v + ' and up', () => F.min === v, () => { F.min = F.min === v ? '' : v; filter(); })),
   who: () => [['new', 'discoveries'], ['start', 'starting points']].map(([v, t]) => choice(t, () => F.who === v, () => { F.who = F.who === v ? '' : v; filter(); })),
-  genre: () => FAMILIES.map(f => f[0]).filter(f => genresOf(f).length).map(f => {
+  genre: () => FAMILIES.filter(f => genresOf(f).length).map(f => {
     const b = opens(choice(f, () => genresOf(f).some(g => F.genre.has(g))), () => showFamily(f));
     b.here = () => M.fam === f;
     return b;
@@ -903,7 +917,7 @@ function showFamily(f) {
   const all = genresOf(f), whole = () => all.every(g => F.genre.has(g));
   column('deep', [
     ...(all.length > 1 ? [choice('all', whole, () => { const was = whole(); for (const g of all) was ? F.genre.delete(g) : F.genre.add(g); filter(); })] : []),
-    ...all.map(g => choice(g.toLowerCase(), () => F.genre.has(g), () => { flip(F.genre, g); filter(); }, () => !albumsNow().some(n => n.genres.includes(g) && fitsRest(n)))),
+    ...all.map(g => choice(g.toLowerCase(), () => F.genre.has(g), () => { flip(F.genre, g); filter(); }, () => !albumsNow().some(n => tagsOf(n).includes(g) && fitsRest(n)))),
   ]);
   marks();
 }
@@ -950,6 +964,7 @@ function fly(id) {
   if (id === 'mine') { $('new').value = ''; mine(); }
   if (id === 'colls') cards();
   if (id !== 'menu') return;
+  sortGenres();
   $('opts').replaceChildren();
   showCat(M.cat);
   // le colonne entrano insieme alla tendina

@@ -21,7 +21,7 @@
 html,body { height:100%; overflow:hidden; background:var(--ice); color:var(--ink); }
 body { font:17px/1.32 var(--serif); }
 /* il grottesco largo fa solo le etichette */
-small, em, #by, #facts, #score span, #users span, #reviews, #tracks, #tags, #links, #acts, #hits, #coll, .card small, .card .del, .more, #src, .wall button, #play small { font-family:var(--wide); font-stretch:125%; font-style:normal; font-size:11px; line-height:1.4; }
+small, em, #by, #facts, #score span, #users span, #reviews, #tracks, #tags, #links, #acts, #hits, .card small, .card .del, .more, #src, .wall button, #play small { font-family:var(--wide); font-stretch:125%; font-style:normal; font-size:11px; line-height:1.4; }
 button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; text-align:left; }
 a { color:inherit; text-underline-offset:3px; }
 :focus-visible { outline:1px solid var(--ink); outline-offset:4px; }
@@ -78,10 +78,7 @@ a { color:inherit; text-underline-offset:3px; }
 /* barra sottile: cerca a sinistra, il simbolo dei filtri a destra */
 #bar { position:fixed; z-index:5; inset:0 0 auto; height:var(--top); padding-left:40px; display:flex; align-items:center; background:rgb(6 8 12 / .62); backdrop-filter:blur(22px) saturate(1.5); -webkit-backdrop-filter:blur(22px) saturate(1.5); transition:background .3s; }
 .fly-open #bar { background:var(--ice); }
-#logo { display:flex; align-items:center; gap:11px; margin-right:44px; text-decoration:none; white-space:nowrap; }
-#logo svg { fill:var(--ink); }
-#logo path { fill:none; stroke:var(--ink); stroke-width:1.2; }
-#logo span { font:400 25px/1 var(--serif); letter-spacing:-.02em; }
+#logo { margin-right:40px; text-decoration:none; white-space:nowrap; font:400 25px/1 var(--serif); letter-spacing:-.02em; }
 .empty #bar > :not(#logo):not(#coll) { display:none; }
 .empty #bar { background:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
 #q { flex:1; min-width:0; height:100%; font:22px/1 var(--serif); background:none; border:0; border-radius:0; color:var(--ink); padding:0; outline:0; }
@@ -102,9 +99,10 @@ a { color:inherit; text-underline-offset:3px; }
 #add:hover i + i { transform:rotate(270deg); }
 .mine-open #add i + i { transform:rotate(180deg); }
 /* la collection in cui sei: un clic e le vedi tutte */
-#coll { align-self:stretch; display:flex; align-items:center; gap:7px; margin-right:36px; color:var(--soft); white-space:nowrap; max-width:240px; outline-offset:-8px; transition:color .22s; }
-#coll span { overflow:hidden; text-overflow:ellipsis; }
-#coll::after { content:'▾'; }
+/* stessa misura e stessa linea di base del logo e della ricerca */
+#coll { align-self:stretch; display:flex; align-items:center; gap:8px; margin-right:40px; font:22px/1 var(--serif); color:var(--soft); white-space:nowrap; max-width:260px; outline-offset:-8px; transition:color .22s; }
+#coll span { overflow:hidden; text-overflow:ellipsis; padding-bottom:1px; }
+#coll::after { content:'▾'; font-size:13px; }
 .colls-open #coll::after { content:'▴'; }
 #coll:hover, .colls-open #coll { color:var(--ink); }
 #out { font:22px/1 var(--serif); color:var(--soft); padding:0 8px; }
@@ -150,22 +148,25 @@ a { color:inherit; text-underline-offset:3px; }
 #share:hover { color:var(--ink); }
 
 /* le collection, una accanto all'altra */
-#colls > div { padding:40px 40px 0; }
-#cards { display:flex; gap:30px; overflow-x:auto; padding-bottom:20px; scrollbar-width:none; }
+/* il riquadro scelto ha il bordo fuori dalla copertina e si alza al passaggio: lo scorrimento gli lascia aria intorno */
+#colls > div { padding:44px 28px 0; }
+#cards { display:flex; gap:30px; overflow-x:auto; padding:14px 12px 20px; scrollbar-width:none; }
 .card { width:190px; flex:none; display:grid; justify-items:start; align-content:start; }
 .card > button:first-child { width:100%; }
-.mosaic { display:grid; grid-template-columns:1fr 1fr; aspect-ratio:1; background:rgb(233 237 243 / .06); margin-bottom:11px; transition:transform .45s cubic-bezier(.2,.7,.2,1); }
-.mosaic[data-n="1"] { grid-template-columns:1fr; }
-.mosaic[data-n="2"] .art + .art { grid-area:2/2; }   /* due copertine: in diagonale */
+/* le copertine riempiono sempre tutto il quadrato: una intera, due a metà, tre con la prima alta, quattro in griglia */
+.mosaic { display:grid; grid-template:1fr 1fr / 1fr 1fr; aspect-ratio:1; overflow:hidden; background:rgb(233 237 243 / .06); margin-bottom:11px; transition:transform .45s cubic-bezier(.2,.7,.2,1); }
+.mosaic .art { aspect-ratio:auto; width:100%; height:100%; min-height:0; }
+.mosaic[data-n="1"] .art { grid-area:1/1/3/3; }
+.mosaic[data-n="2"] .art, .mosaic[data-n="3"] .art:first-child { grid-row:span 2; }
 .mosaic em { display:none; }
 .card > button:first-child:hover .mosaic { transform:translateY(-5px); }
-.card.here .mosaic { outline:1px solid var(--ink); outline-offset:6px; }
+.card.here .mosaic { outline:1px solid var(--ink); outline-offset:5px; }
 .card input { width:100%; font:400 22px/1.15 var(--serif); background:none; border:0; border-bottom:1px solid transparent; border-radius:0; color:var(--ink); padding:0 0 2px; outline:0; }
 .card input:hover, .card input:focus { border-bottom-color:var(--line); }
 .card small { color:var(--soft); margin-top:4px; }
 .card .del { color:var(--soft); margin-top:10px; text-decoration:underline; text-underline-offset:3px; }
 .card .del:hover { color:var(--ink); }
-.card.new .mosaic { place-items:center; grid-template-columns:1fr; background:none; border:1px dashed var(--line); font:400 56px/1 var(--serif); color:#8d98a8; }
+.card.new .mosaic { place-items:center; grid-template:1fr / 1fr; background:none; border:1px dashed var(--line); font:400 56px/1 var(--serif); color:#8d98a8; }
 .card.new b { font:400 22px/1.15 var(--serif); }
 .card.new > button:hover .mosaic { color:var(--ink); border-color:var(--ink); }
 
@@ -227,8 +228,7 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
 @media (max-width:1100px) { #cols { grid-template-columns:150px 160px 380px; gap:22px; padding-right:24px; } #deep { column-gap:20px; } #menu .pick { font-size:20px; } #menu #cats .pick { font-size:32px; } }
 @media (max-width:900px) {
   #bar { padding-left:18px; }
-  #logo { margin-right:22px; }
-  #logo span { font-size:21px; }
+  #logo { margin-right:20px; font-size:21px; }
   #open { width:60px; }
   .fly { height:calc(100% - var(--top)); overflow:auto; }
   #mine > div { padding:24px 18px 0; }
@@ -236,8 +236,8 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   #shelf { gap:16px; margin-top:24px; }
   #shelf button { width:132px; }
   #add { width:44px; }
-  #coll { margin-right:16px; max-width:130px; }
-  #colls > div { padding:24px 18px 0; }
+  #coll { margin-right:16px; max-width:150px; font-size:19px; }
+  #colls > div { padding:30px 6px 0; }
   #cards { gap:18px; }
   .card { width:150px; }
   .empty #mine > div { padding:0 18px; }
@@ -260,10 +260,7 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
 <body>
 <img id="aura" alt="">
 <header id="bar" role="search">
-  <a id="logo" href="./" aria-label="500Music, home">
-    <svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><path d="M5 12C13 12 11 3 20 3M5 12H20M5 12C13 12 11 21 20 21"/><rect x="0" y="8.5" width="7" height="7"/><rect x="20" y="0.5" width="5" height="5"/><rect x="20" y="9.5" width="5" height="5"/><rect x="20" y="18.5" width="5" height="5"/></svg>
-    <span>500Music</span>
-  </a>
+  <a id="logo" href="./" aria-label="500Music, home">500Music</a>
   <button id="coll" aria-label="Collections" aria-expanded="false" aria-controls="colls" hidden><span></span></button>
   <input id="q" type="search" placeholder="search" aria-label="Search the tree" autocomplete="off" spellcheck="false">
   <span id="hits" role="status"></span>

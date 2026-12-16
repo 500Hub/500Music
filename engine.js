@@ -534,9 +534,8 @@ const Engine = (() => {
     const me = c => norm(c.name) === norm(artist) || norm(c.artist?.name) === norm(artist);
     const rg = found['release-groups']?.find(r => bare(r.title) === bare(title) && r['artist-credit']?.some(me));
     if (!rg) return null;
-    // con il disco arriva anche l'artista, con generi e paese: una richiesta in meno
-    const d = await brainz(`release-group/${rg.id}?inc=genres+ratings+artists`), who = rg['artist-credit'].find(me)?.artist?.id;
-    return { id: rg.id, who, artist: d['artist-credit']?.find(c => c.artist?.id === who)?.artist, genres: tags(d.genres),
+    const d = await brainz(`release-group/${rg.id}?inc=genres+ratings`);
+    return { id: rg.id, who: rg['artist-credit'].find(me)?.artist?.id, genres: tags(d.genres),
       rating: d.rating?.['votes-count'] ? { value: Math.round(d.rating.value * 20), of: d.rating['votes-count'] } : null };
   }
   // i voti degli utenti di MusicBrainz, da 0 a 100: separati da quelli della critica
@@ -555,7 +554,7 @@ const Engine = (() => {
     // senza il disco, l'artista solo se MusicBrainz lo lega proprio a questa pagina Deezer
     if (!who) { who = (await brainz(`url?resource=${encodeURIComponent('https://www.deezer.com/artist/' + s.dz)}&inc=artist-rels`).catch(() => null))?.relations?.[0]?.artist?.id; out.byLink = !!who; }
     if (who) {
-      const a = rg?.artist || await brainz(`artist/${who}?inc=genres`);
+      const a = await brainz(`artist/${who}?inc=genres`);
       out.genres = [...new Set([...out.genres, ...tags(a.genres)])];
       out.country = a.country || a.area?.['iso-3166-1-codes']?.[0] || '';
       out.since = +(a['life-span']?.begin || '').slice(0, 4) || 0;

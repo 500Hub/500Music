@@ -2,6 +2,8 @@
 
 Pick an album to start from and a tree of connected records grows from it. Dig from any record in the tree to start again from there, with everything you went through as context.
 
+Albums are kept in collections: each collection has its own starting albums and its own tree. The collection name in the top bar opens them all, so you can switch, rename, delete or start a new one from its first album.
+
 **Open the site: https://d6niel.github.io/500Music/**
 
 A static page with no server and no build step. It runs entirely in the visitor's browser.
@@ -20,11 +22,10 @@ No API key is needed: every request goes straight from the browser to these publ
 
 The site saves its state in the browser's `localStorage`, so nothing leaves your computer:
 
-- your profile (the albums you started from and the artists you took out of the tree);
-- the last tree you grew;
+- your collections: for each one, the albums you started from, the artists you took out of the tree and the last tree it grew;
 - a cache of answers from Deezer and Wikipedia, kept for three weeks so the next visit is faster.
 
-A link with `#love=` followed by album ids opens the site starting from those albums, so you can share where you started.
+A link with `#love=` followed by album ids opens the site starting from those albums, so you can share where you started. The person who opens it can keep those albums as a collection of their own.
 
 ## Try it locally
 
@@ -36,7 +37,7 @@ If your browser blocks something when the page is opened as a file, serve the fo
 python3 -m http.server 8000
 ```
 
-A local copy keeps its own profile and tree, separate from the ones saved on the published site.
+A local copy keeps its own collections, separate from the ones saved on the published site.
 
 ## Files
 

@@ -38,6 +38,9 @@ const Engine = (() => {
   }
 
   /* ---------- rete: una coda sola, sotto il limite di Deezer (50 ogni 5 secondi) ---------- */
+  // Deezer conta le richieste degli ultimi 5 secondi: finché c'è posto partono subito, tutte insieme.
+  // Gli ultimi posti restano ai clic di chi guarda, che così non aspettano mai il motore
+  const MOST = 48, SPARE = 4, SPAN = 5200;
   const KEY = '500music-grafo-3', WEEKS = 3 * 7 * 864e5;
   let store = {};
   try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
@@ -72,16 +75,21 @@ const Engine = (() => {
   }
   // due file: i clic di chi guarda passano davanti alle richieste del motore
   const lines = [[], []];
-  let lastCall = 0, ticking = false;
+  const sent = [];
+  let ticking = false;
   const turnAt = fast => new Promise(ok => {
     lines[fast ? 0 : 1].push(ok);
     if (ticking) return;
     ticking = true;
     (async () => {
       while (lines[0].length || lines[1].length) {
-        await wait(Math.max(0, lastCall + 125 - performance.now()));
-        lastCall = performance.now();
-        (lines[0].shift() || lines[1].shift())?.();
+        const now = performance.now();
+        while (sent.length && now - sent[0] >= SPAN) sent.shift();
+        const room = (lines[0].length ? MOST : MOST - SPARE) - sent.length;
+        // l'attesa è corta: un clic che arriva intanto trova subito il suo posto
+        if (room <= 0) { await wait(Math.min(120, Math.max(5, sent[0] + SPAN - now))); continue; }
+        sent.push(now);
+        (lines[0].shift() || lines[1].shift())();
       }
       ticking = false;
     })();
@@ -220,10 +228,19 @@ const Engine = (() => {
   }
 
   /* ---------- 3. generi ---------- */
+  // Wikidata si interroga in due posti insieme, il servizio ufficiale e QLever (Università di Friburgo, gli stessi dati):
+  // vale la prima risposta buona, e se uno dei due è lento o fermo non se ne accorge nessuno
+  const WIKIDATA = ['https://query.wikidata.org/sparql', 'https://qlever.cs.uni-freiburg.de/api/wikidata'];
+  const PREFIXES = 'PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wdt: <http://www.wikidata.org/prop/direct/> PREFIX wikibase: <http://wikiba.se/ontology#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX skos: <http://www.w3.org/2004/02/skos/core#> ';
   async function sparql(q, ms = 12000) {
-    const r = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), { headers: { Accept: 'application/sparql-results+json' }, signal: AbortSignal.timeout(ms) });
-    if (!r.ok) throw new Error(r.status);
-    return (await r.json()).results.bindings;
+    const stop = new AbortController(), late = setTimeout(() => stop.abort(), ms);
+    try {
+      return await Promise.any(WIKIDATA.map(async url => {
+        const r = await fetch(url, { method: 'POST', headers: { Accept: 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'query=' + encodeURIComponent(PREFIXES + q), signal: stop.signal });
+        if (!r.ok) throw new Error(r.status);
+        return (await r.json()).results.bindings;
+      }));
+    } finally { clearTimeout(late); stop.abort(); }
   }
   async function patient(job) {
     for (let i = 0; ; i++) try { return await job(); } catch (e) { if (i >= 1) throw e; await wait(1500); }
@@ -284,12 +301,13 @@ const Engine = (() => {
     if (!pick.length || (wide && !lands.length)) return [];
     let v = held('s2' + s.alb);
     if (!v) {
-      // dal nome del genere al suo identificativo su Wikidata
+      // dal nome del genere al suo identificativo su Wikidata, con i sottogeneri: chi fa trap fa anche hip hop
       const names = pick.flatMap(g => [g.toLowerCase(), g.toLowerCase() + ' music']);
-      const ids = [...new Set((await sparql(`SELECT ?top WHERE { VALUES ?nm { ${names.map(n => quote(n) + '@en').join(' ')} } ?top rdfs:label|skos:altLabel ?nm. ?top wdt:P31/wdt:P279* wd:Q188451. }`)).map(r => r.top.value.split('/').pop()))];
-      if (!ids.length) return [];
-      // anche i sottogeneri: chi fa trap fa anche hip hop
-      const rows = await sparql(`SELECT ?a (SAMPLE(?d) AS ?dz) (SAMPLE(?l) AS ?name) (COUNT(DISTINCT ?top) AS ?k) (SAMPLE(?s) AS ?links) (MIN(?y) AS ?since) (GROUP_CONCAT(DISTINCT ?iso) AS ?from) WHERE { VALUES ?top { ${ids.map(i => 'wd:' + i).join(' ')} } ?g wdt:P279* ?top. ?a wdt:P136 ?g; wdt:P2722 ?d; wikibase:sitelinks ?s; rdfs:label ?l. FILTER(lang(?l)="en") ${wide ? `VALUES ?iso { ${lands.map(quote).join(' ')} } ?c wdt:P297 ?iso. { ?a wdt:P495 ?c } UNION { ?a wdt:P27 ?c }` : 'OPTIONAL { { ?a wdt:P495 ?c } UNION { ?a wdt:P27 ?c } ?c wdt:P297 ?iso }'} OPTIONAL { { ?a wdt:P571 ?b } UNION { ?a wdt:P2031 ?b } BIND(YEAR(?b) AS ?y) } } GROUP BY ?a ORDER BY DESC(?k) DESC(?links) LIMIT 900`, 15000);
+      const kinds = await sparql(`SELECT DISTINCT ?g ?top WHERE { VALUES ?nm { ${names.map(n => quote(n) + '@en').join(' ')} } ?top rdfs:label|skos:altLabel ?nm. ?top wdt:P31/wdt:P279* wd:Q188451. ?g wdt:P279* ?top. }`);
+      if (!kinds.length) return [];
+      // poi chi li suona. I generi vanno elencati uno per uno: chiesti insieme ai sottogeneri, Wikidata non risponde in tempo
+      const id = x => 'wd:' + x.value.split('/').pop();
+      const rows = await sparql(`SELECT ?a (SAMPLE(?d) AS ?dz) (SAMPLE(?l) AS ?name) (COUNT(DISTINCT ?top) AS ?k) (SAMPLE(?s) AS ?links) (MIN(?y) AS ?since) (GROUP_CONCAT(DISTINCT ?iso) AS ?from) WHERE { VALUES (?g ?top) { ${kinds.map(r => `(${id(r.g)} ${id(r.top)})`).join(' ')} } ?a wdt:P136 ?g; wdt:P2722 ?d; wikibase:sitelinks ?s; rdfs:label ?l. FILTER(lang(?l)="en") ${wide ? `VALUES ?iso { ${lands.map(quote).join(' ')} } ?c wdt:P297 ?iso. { ?a wdt:P495 ?c } UNION { ?a wdt:P27 ?c }` : 'OPTIONAL { { ?a wdt:P495 ?c } UNION { ?a wdt:P27 ?c } ?c wdt:P297 ?iso }'} OPTIONAL { { ?a wdt:P571 ?b } UNION { ?a wdt:P2031 ?b } BIND(YEAR(?b) AS ?y) } } GROUP BY ?a ORDER BY DESC(?k) DESC(?links) LIMIT 900`, 15000);
       const found = rows.map(r => ({ dz: +r.dz.value, name: r.name.value, k: +r.k.value, links: +r.links.value, since: +r.since?.value || 0, from: (r.from?.value || '').split(' ').filter(Boolean) }));
       const me = found.find(a => a.dz === s.dz) || { from: lands, since: prof.since || +(s.date || '').slice(0, 4) || 0 };
       const year = me.since || +(s.date || '').slice(0, 4) || 0;
@@ -429,7 +447,7 @@ const Engine = (() => {
       }
     }
     const page = new Map();
-    await pool(chunks([...want.keys()], 50), 4, async titles => {
+    await pool(chunks([...want.keys()], 50), 8, async titles => {
       const { pages = [], redirects = [], normalized = [] } = await wiki('en', { titles: titles.join('|'), redirects: 1, prop: 'description|info' });
       const back = new Map();
       for (const t of titles) { let x = normalized.find(n => n.from === t)?.to || t; x = redirects.find(n => n.from === x)?.to || x; back.set(x, [...(back.get(x) || []), ...want.get(t)]); }
@@ -443,7 +461,7 @@ const Engine = (() => {
     // chi non c'è in inglese spesso c'è in italiano: ne bastano la conferma e l'anno
     const more = new Map();
     for (const x of todo) if (!page.has(x)) { const t = tidy(x.title), a = people.get(x.dz)?.name || x.artist; for (const k of [t, `${t} (album)`, `${t} (${a})`, small(t)]) if (!/[|#<>[\]{}]/.test(k)) more.set(k, [...(more.get(k) || []), [x, a]]); }
-    await pool(chunks([...more.keys()], 50), 4, async titles => {
+    await pool(chunks([...more.keys()], 50), 8, async titles => {
       const { pages = [], redirects = [], normalized = [] } = await wiki('it', { titles: titles.join('|'), redirects: 1, prop: 'description|info' });
       const back = new Map();
       for (const t of titles) { let x = normalized.find(n => n.from === t)?.to || t; x = redirects.find(n => n.from === x)?.to || x; back.set(x, [...(back.get(x) || []), ...more.get(t)]); }
@@ -459,7 +477,7 @@ const Engine = (() => {
       const mine = todo.filter(x => x.dz === dz), top = Math.log(Math.max(...mine.map(x => x.fans || 0), 1) + 2);
       mine.filter(x => page.has(x) && x.kind !== 'no').sort((a, b) => worth(b, top) - worth(a, top)).slice(0, 3).forEach(x => open.add(page.get(x)));
     }
-    await pool(chunks([...open], 12), 4, async titles => {
+    await pool(chunks([...open], 12), 8, async titles => {
       const { pages = [] } = await wiki('en', { titles: titles.join('|'), prop: 'revisions', rvprop: 'content', rvslots: 'main' });
       for (const p of pages) {
         const d = readPage(p.revisions?.[0]?.slots?.main?.content || '');
@@ -501,7 +519,7 @@ const Engine = (() => {
         const r = await fetch('https://musicbrainz.org/ws/2/' + path + (path.includes('?') ? '&' : '?') + 'fmt=json', { signal: AbortSignal.timeout(12000) }).catch(e => e);
         if (r.ok) return r.json();
         if (i >= 2 || (r.status && r.status !== 503 && r.status !== 429)) throw new Error(r.status || r.message);
-        await wait(1500 * (i + 1));
+        await wait(600 * i);   // "occupato" capita spesso e passa subito: basta la pausa di sempre
       }
     });
     brainzLine = go.catch(() => {});
@@ -712,14 +730,14 @@ const Engine = (() => {
     return out.slice(0, Math.ceil(size));
   }
   async function harvest(j, skip, size, say) {
-    await pool(shortlist(j, skip, size * 1.5), 10, fansOf);
+    await pool(shortlist(j, skip, size * 1.5), 24, fansOf);
     const best = shortlist(j, skip, size * 1.6).filter(id => (people.get(id).fans ?? 0) >= 25).slice(0, Math.ceil(size * 1.35));
     say?.('bozza', best);
     let done = 0;
-    const shelves = (await pool(best, 10, async id => { const a = await albumsOf(id); say?.('album', ++done, best.length); return a; })).filter(a => a?.length);
+    const shelves = (await pool(best, 24, async id => { const a = await albumsOf(id); say?.('album', ++done, best.length); return a; })).filter(a => a?.length);
     say?.('voti');
     await criticise(shelves.flat()).catch(() => {});
-    return (await pool(shelves, 10, a => choose(a, j.taste))).filter(Boolean);
+    return (await pool(shelves, 24, a => choose(a, j.taste))).filter(Boolean);
   }
 
   /* seeds: [{ dz, artist, from }], no: [dz]
@@ -750,10 +768,10 @@ const Engine = (() => {
     }
     live();
     await Promise.all([
-      pool([...roots, ...no], 8, id => g.open(id, true, solo.has(id))),
-      pool([...near, ...far.slice(0, 24)], 8, id => g.open(id, false)),
+      pool([...roots, ...no], 16, id => g.open(id, true, solo.has(id))),
+      pool([...near, ...far.slice(0, 24)], 16, id => g.open(id, false)),
       pool(seeds.filter(s => s.dz), 3, async s => (await scene(s, profs.get(s)).catch(() => [])).forEach((id, i) => { g.add(s.dz, id, 1.1 - .03 * i); if (!solo.has(s.dz)) scenes.push([s.dz, id, 1.1 - .03 * i]); })),
-      pool([...roots, ...near], 6, fansOf),
+      pool([...roots, ...near], 16, fansOf),
     ]);
     // si apre la mappa dove portano cammino e generi insieme, a due riprese
     // a tre riprese, e ogni volta più in basso: si aprono i vicini che somigliano e sono meno noti,
@@ -766,7 +784,7 @@ const Engine = (() => {
       const j = judge(g, roots, no, own, ctx);
       const next = [...j.links.keys()].filter(id => !g.opened.has(id)).map(id => [id, j.prize(id) * j.deep(id, 2 + i)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
       // la radio di un artista porta a nomi più piccoli dei suoi "simili"
-      await pool(next, 8, id => g.open(id, roots.length < 3 && (i > 0 || j.near.some(m => m.get(id) > .5))));
+      await pool(next, 16, id => g.open(id, roots.length < 3 && (i > 0 || j.near.some(m => m.get(id) > .5))));
     }
     // stesso genere ma pubblico tutto diverso: chi arriva dalla scena deve avere anche una strada fra gli ascoltatori
     for (const [r, id, w] of scenes) g.add(r, id, w * (g.heard(r, id, scenes) - 1));

@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>500Music</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://api.deezer.com">
+<link rel="preconnect" href="https://cdn-images.dzcdn.net">
+<link rel="preconnect" href="https://query.wikidata.org" crossorigin>
+<link rel="preconnect" href="https://qlever.cs.uni-freiburg.de" crossorigin>
+<link rel="preconnect" href="https://en.wikipedia.org" crossorigin>
+<link rel="preconnect" href="https://musicbrainz.org" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,400..600&display=swap">
@@ -309,6 +315,8 @@ const el = (tag, text, cls) => {
   if (cls) e.className = cls;
   return e;
 };
+// la copertina alla misura che serve: grande solo dove si vede grande
+const sized = (src, size) => src.replace('600x600bb', `${size}x${size}bb`).replace('/1000x1000-', `/${size}x${size}-`);
 function fillArt(box, n, size) {
   const hue = [...n.title].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   box.style.setProperty('--c', `hsl(${hue} 24% 26%)`);
@@ -316,7 +324,7 @@ function fillArt(box, n, size) {
     const img = el('img');
     img.alt = ''; img.loading = 'lazy'; img.draggable = false;
     img.onerror = () => img.remove();
-    img.src = src.replace('600x600bb', `${size}x${size}bb`).replace('/1000x1000-', `/${size}x${size}-`);
+    img.src = sized(src, size);
     return img;
   };
   const i = el('i', n.title);
@@ -542,7 +550,7 @@ function panel() {
   fillArt($('cover'), n, 600);
   aura.classList.remove('on');
   aura.onload = () => aura.classList.add('on');
-  if (n.cover) aura.src = n.cover; else aura.removeAttribute('src');
+  if (n.cover) aura.src = sized(n.cover, 120); else aura.removeAttribute('src');   // è solo un alone sfocato
   $('title').textContent = n.title;
   $('by').textContent = [n.artist, n.year].filter(Boolean).join(', ');
   acts(n);

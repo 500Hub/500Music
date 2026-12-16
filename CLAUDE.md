@@ -13,9 +13,9 @@ Sito statico (GitHub Pages), niente server e niente build. Tutto gira nel browse
 
 ## Fonti
 
-- Deezer (JSONP, 50 richieste ogni 5 s): ricerca, album, tracce, artisti correlati, radio. Una pagina artista Deezer può mescolare omonimi: `profile()` in `engine.js` lo controlla.
+- Deezer (JSONP, 50 richieste ogni 5 s): ricerca, album, tracce, artisti correlati, radio. La coda in `engine.js` ne lascia partire 48 per finestra, subito e insieme: il tempo di una crescita a freddo (circa 25 s) è quasi tutto questo limite, quindi per andare più veloci bisogna fare meno richieste a Deezer. Una pagina artista Deezer può mescolare omonimi: `profile()` in `engine.js` lo controlla.
 - MusicBrainz (al massimo 1 richiesta al secondo): generi di album e artisti, paese, voti degli utenti.
-- Wikidata (SPARQL): generi degli artisti e scena per genere e paese.
+- Wikidata (SPARQL): generi degli artisti e scena per genere e paese. Ogni domanda parte insieme verso il servizio ufficiale e verso QLever (stessi dati, Università di Friburgo): vale la prima risposta. I sottogeneri si chiedono prima e si elencano uno per uno, altrimenti il servizio ufficiale non risponde in tempo.
 - Wikipedia: voti della critica, descrizioni.
 - iTunes: tracce e anteprime quando Deezer non ha l'album.
 

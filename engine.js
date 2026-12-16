@@ -155,7 +155,7 @@ const Engine = (() => {
     return v[1];
   }
 
-  function Graph(edges = []) {
+  function Graph() {
     const out = new Map();   // da -> Map(a -> peso)
     const add = (a, b, w) => { if (a === b) return; if (!out.has(a)) out.set(a, new Map()); const m = out.get(a); m.set(b, (m.get(b) || 0) + w); };
     const g = {
@@ -166,8 +166,6 @@ const Engine = (() => {
         const [rel, mix] = await Promise.all([relatedTo(id).catch(() => []), radio ? radioOf(id).catch(() => []) : []]);
         rel.forEach((b, i) => add(id, b, 1 - .6 * i / Math.max(rel.length, 1)));
         mix.forEach(([b, c]) => add(id, b, .4 * Math.sqrt(c)));
-        // legami scelti a mano
-        for (const [a, b] of edges) if (a === id) add(a, b, 1.1); else if (b === id) add(b, a, .6);
       },
       heard(r, id, scenes) {
         const near = new Set(), fake = new Set(scenes.filter(x => x[0] === r).map(x => x[1]));
@@ -613,11 +611,11 @@ const Engine = (() => {
     return (await pool(shelves, 10, a => choose(a, j.taste))).filter(Boolean);
   }
 
-  /* seeds: [{ dz, artist, from }], no: [dz], edges: [[dz, dz]] scritti a mano
+  /* seeds: [{ dz, artist, from }], no: [dz]
      from: la strada che ha portato a quel disco, dal più vicino al più lontano
      starts, rest: le altre partenze e gli altri album già nell'albero. Danno contesto e non vengono riproposti */
-  async function grow(seeds, { no = [], edges = [], starts = [], rest = [], say, sketch, size } = {}) {
-    const roots = [...new Set(seeds.map(s => s.dz).filter(Boolean))], g = Graph(edges), own = new Map(), mine = ++era, scenes = [];
+  async function grow(seeds, { no = [], starts = [], rest = [], say, sketch, size } = {}) {
+    const roots = [...new Set(seeds.map(s => s.dz).filter(Boolean))], g = Graph(), own = new Map(), mine = ++era, scenes = [];
     const live = () => { if (mine !== era) throw new Error('superato'); };
     for (const s of seeds) if (s.dz) {
       meet(s.dz, s.main || s.artist);

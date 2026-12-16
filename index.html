@@ -271,7 +271,6 @@ try {
   }
 } catch {}
 </script>
-<script src="legami.js"></script>
 <script src="engine.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -622,15 +621,12 @@ function attach(list, starts = seeds) {
   }
   return out;
 }
-// legami scelti a mano, solo quelli vicini a dove parti
-for (const [id, name] of Object.entries(window.LEGAMI?.nomi || {})) Engine.name(+id, name);
-const edges = window.LEGAMI?.coppie || [];
 // ogni crescita ferma quella prima; "grown" cambia solo quando arriva in fondo
 async function growing(list, opts, set) {
   const me = ++turn;
   say('…');
   try {
-    const r = await Engine.grow(list, { ...opts, no: no.map(x => x.dz), edges,
+    const r = await Engine.grow(list, { ...opts, no: no.map(x => x.dz),
       say: (step, a, b) => { if (me === turn) say(STEPS[step](a, b)); },
       sketch: list => { if (me === turn) set(list, true); } });
     if (me !== turn) return;

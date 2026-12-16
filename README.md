@@ -41,4 +41,3 @@ A local copy keeps its own profile and tree, separate from the ones saved on the
 
 - `index.html`: the page, the drawing of the tree and the player.
 - `engine.js`: the engine that finds and ranks the records to suggest.
-- `legami.js`: hand-picked links between artists that the engine also uses.

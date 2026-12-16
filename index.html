@@ -15,7 +15,7 @@
 html,body { height:100%; overflow:hidden; background:var(--ice); color:var(--ink); }
 body { font:17px/1.32 var(--serif); }
 /* il grottesco largo fa solo le etichette */
-small, em, #by, #facts, #score span, #reviews, #tracks, #tags, #links, #acts, #hits, .more, #src, .wall button, #play small { font-family:var(--wide); font-stretch:125%; font-style:normal; font-size:11px; line-height:1.4; }
+small, em, #by, #facts, #score span, #users span, #reviews, #tracks, #tags, #links, #acts, #hits, .more, #src, .wall button, #play small { font-family:var(--wide); font-stretch:125%; font-style:normal; font-size:11px; line-height:1.4; }
 button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; text-align:left; }
 a { color:inherit; text-underline-offset:3px; }
 :focus-visible { outline:1px solid var(--ink); outline-offset:4px; }
@@ -54,6 +54,7 @@ a { color:inherit; text-underline-offset:3px; }
 .node.sel b, .node:hover b { font-style:italic; }
 .node small { display:block; color:var(--soft); margin:5px 0; }
 .node p { font-size:15px; line-height:1.15; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+.node .genres { font-family:var(--wide); font-stretch:125%; font-size:11px; line-height:1.5; color:var(--ink); -webkit-line-clamp:2; text-transform:lowercase; }
 #tree.tracing .node:not(.lit) { opacity:.3; }
 #tree.tracing path:not(.lit) { opacity:.25; }
 
@@ -152,6 +153,12 @@ h1 { font:400 34px/1 var(--serif); text-wrap:balance; overflow-wrap:anywhere; }
 #score b { font:400 56px/1 var(--serif); }
 #score span { color:var(--soft); }
 #score b + span { margin-left:10px; }
+#score button { display:flex; align-items:baseline; gap:10px; text-align:left; }
+#score button span::after { content:' ▾'; }
+#score button[aria-expanded="true"] span::after { content:' ▴'; }
+#score button:hover span { color:var(--ink); }
+#users { margin:6px 0 18px; color:var(--soft); }
+#users b { font:400 28px/1 var(--serif); color:var(--ink); margin-right:8px; }
 #reviews { list-style:none; padding:0; margin:8px 0 18px; }
 #reviews li { display:flex; justify-content:space-between; gap:12px; padding:3px 0; border-bottom:1px solid rgb(233 237 243 / .2); }
 #desc { margin-bottom:16px; }
@@ -243,7 +250,8 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   <p id="by"></p>
   <p id="facts"></p>
   <p id="score"></p>
-  <ul id="reviews"></ul>
+  <ul id="reviews" hidden></ul>
+  <p id="users"></p>
   <button id="play" hidden><i class="sign"></i><span></span></button>
   <div id="acts"></div>
   <p id="desc"></p>
@@ -256,7 +264,7 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   <button id="discoMore" class="more"></button>
   <h2 id="kinTitle">same genres</h2>
   <div id="kin" class="wall"></div>
-  <p id="src">Connections, discographies, tracks and covers: Deezer. Scores, genres and descriptions: Wikipedia and Wikidata.</p>
+  <p id="src">Connections, discographies, tracks and covers: Deezer. Critics' scores and descriptions: Wikipedia. Genres: MusicBrainz, Wikidata and Deezer. User ratings: MusicBrainz.</p>
 </aside>
 
 <script>
@@ -271,7 +279,6 @@ try {
   }
 } catch {}
 </script>
-<script src="legami.js"></script>
 <script src="engine.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -342,12 +349,6 @@ async function discography(n) {
     .map(x => ({ alb: x.id, dz: n.dz, artist: main(n), title: x.title, cover: x.cover_xl, year: '' }));
 }
 
-function shorten(s) {
-  s = (s || '').replace(/\s+/g, ' ').trim();
-  if (s.length <= 300) return s;
-  const cut = s.slice(0, 300), dot = cut.lastIndexOf('. ');
-  return dot > 110 ? cut.slice(0, dot + 1) : cut.slice(0, cut.lastIndexOf(' ')) + '…';
-}
 async function enrich(n) {
   const title = n.title.replace(/\s*[([].*$/, '') || n.title;
   const { pages = [] } = await wiki('en', {
@@ -359,8 +360,8 @@ async function enrich(n) {
     const d = readPage(p.revisions?.[0]?.slots?.main?.content || '');
     const name = norm(p.title.replace(/\s*\(.*$/, '')), t = norm(title);
     if (!d.box.artist || !(name === t || (Math.min(name.length, t.length) > 7 && (name.startsWith(t) || t.startsWith(name)))) || !norm(plain(d.box.artist) + d.box.artist).includes(norm(main(n)))) continue;
-    Object.assign(out, { score: d.score, reviews: d.reviews, wikiGenres: d.genres, wikiYear: d.year });
-    out.extract = shorten(p.extract);
+    Object.assign(out, { score: d.score, reviews: d.reviews, wikiYear: d.year });
+    out.extract = (p.extract || '').trim();
     break;
   }
   return out;
@@ -416,11 +417,11 @@ function layout() {
 }
 
 function fill(e, n) {
-  const key = JSON.stringify([n.title, n.artist, n.year, n.note, n.cover, n.score, known(n), n.draft]);
+  const key = JSON.stringify([n.title, n.artist, n.year, n.genres, n.cover, n.score, known(n), n.draft]);
   if (e.key === key) return;
   e.key = key;
   const go = el('button', '', 'go'), txt = el('span');
-  txt.append(el('b', n.title), el('small', n.draft ? '' : [n.artist, n.year, n.score && n.score.of !== 1 && n.score.value + '/100'].filter(Boolean).join(', ')), el('p', n.note || n.ext));
+  txt.append(el('b', n.title), el('small', n.draft ? '' : [n.artist, n.year, n.score && n.score.of !== 1 && n.score.value + '/100'].filter(Boolean).join(', ')), el('p', (n.genres || []).slice(0, 4).join(' · '), 'genres'));
   go.append(art(n, 300), txt);
   go.onclick = () => pick(n.id);
   e.box.replaceChildren(go);
@@ -545,13 +546,27 @@ function panel() {
   $('title').textContent = n.title;
   $('by').textContent = [n.artist, n.year].filter(Boolean).join(', ');
   acts(n);
-  $('score').replaceChildren(...(n.score?.of === 1 ? [el('span', 'only one review')] : n.score
-    ? [el('b', String(n.score.value)), el('span', n.score.of ? `out of 100, average of ${n.score.of} reviews` : 'out of 100, Metacritic')]
-    : [el('span', n.extBusy ? 'looking for reviews…' : 'no score found')]));
-  $('reviews').replaceChildren(...(n.reviews || []).slice(0, 7).map(r => {
+  // critica: il voto medio; un clic apre outlet per outlet
+  const crit = n.score?.of === 1 ? [el('span', 'critics: only one review')] : n.score
+    ? [el('b', String(n.score.value)), el('span', n.score.of ? `critics, out of 100, average of ${n.score.of} reviews` : 'critics, out of 100, Metacritic')]
+    : [el('span', n.extBusy ? 'looking for reviews…' : 'no critics\' score found')];
+  const rev = $('reviews'), open = !!n.reviews?.length && n.showReviews;
+  if (n.reviews?.length) {
+    const b = el('button');
+    b.append(...crit);
+    b.setAttribute('aria-expanded', open);
+    b.onclick = () => { n.showReviews = !n.showReviews; panel(); };
+    $('score').replaceChildren(b);
+  } else $('score').replaceChildren(...crit);
+  rev.hidden = !open;
+  rev.replaceChildren(...(open ? n.reviews : []).map(r => {
     const li = el('li'); li.append(el('span', r.by), el('span', r.text)); return li;
   }));
-  $('desc').textContent = [n.note, n.ext].filter(Boolean).join(' ');
+  // utenti: i voti di MusicBrainz, a parte
+  $('users').replaceChildren(...(n.users ? [el('b', String(n.users.value)), el('span', `users, out of 100, ${n.users.of} ${n.users.of === 1 ? 'vote' : 'votes'} on MusicBrainz`)]
+    : [el('span', n.usersBusy ? 'looking for user ratings…' : 'no user ratings yet')]));
+  // la descrizione è quella di Wikipedia, così com'è
+  $('desc').textContent = n.ext || '';
   $('tags').replaceChildren(...n.genres.map(t => {
     const b = el('button', t, F.genre.has(t) ? 'on' : '');
     b.setAttribute('aria-pressed', F.genre.has(t));
@@ -622,15 +637,12 @@ function attach(list, starts = seeds) {
   }
   return out;
 }
-// legami scelti a mano, solo quelli vicini a dove parti
-for (const [id, name] of Object.entries(window.LEGAMI?.nomi || {})) Engine.name(+id, name);
-const edges = window.LEGAMI?.coppie || [];
 // ogni crescita ferma quella prima; "grown" cambia solo quando arriva in fondo
 async function growing(list, opts, set) {
   const me = ++turn;
   say('…');
   try {
-    const r = await Engine.grow(list, { ...opts, no: no.map(x => x.dz), edges,
+    const r = await Engine.grow(list, { ...opts, no: no.map(x => x.dz),
       say: (step, a, b) => { if (me === turn) say(STEPS[step](a, b)); },
       sketch: list => { if (me === turn) set(list, true); } });
     if (me !== turn) return;
@@ -986,6 +998,7 @@ async function load(n) {
     job().then(v => { n[key] = v; }, () => {}).finally(() => { delete n[key + 'Busy']; refresh(); });
   };
   if (n.dz) fetchInto('disco', () => discography(n));
+  if (n.users === undefined) fetchInto('users', () => Engine.users(n).then(v => v || null));
   fetchInto('tracks', () => fetchTracks(n));
   if (n.ext == null && !n.extBusy) {
     n.extBusy = true;
@@ -994,7 +1007,6 @@ async function load(n) {
       const w = await enrich(n);
       n.ext = w.extract || '';
       if (!n.score && w.score) Object.assign(n, { score: w.score, reviews: w.reviews });
-      if (w.wikiGenres?.length && !n.read) n.genres = w.wikiGenres.slice(0, 6);
       n.year ||= w.wikiYear || '';
     } catch {}
     delete n.extBusy;

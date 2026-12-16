@@ -18,9 +18,10 @@ const Engine = (() => {
     restart: .35, steps: 18,        // cammino
     hub: .4,                        // quanto pesa contro chi è vicino a tutti
     many: 1.5,                      // quanto vale piacere a più radici insieme
-    rel: 1, genre: .12, deep: .6,  // pesi di vicinanza, generi, profondità
-    below: .45,                     // quanto scendere sotto la tua popolarità media (log10 dei fan)
-    step: .3,                       // e quanto ancora a ogni passo verso destra
+    rel: 1, genre: .3, deep: .9,   // pesi di vicinanza, generi, profondità
+    below: 1,                       // quanto scendere sotto la tua popolarità media (log10 dei fan): il sito cerca la nicchia
+    step: .35,                      // e quanto ancora a ogni passo verso destra
+    ceil: 4.5,                      // e comunque non sopra i ~30.000 fan: da un disco famoso si scende alla nicchia
     dislike: .8,
     path: .45, fade: .7,            // contesto: chi ti ha portato lì, e quanto sbiadisce a ogni passo
     starts: .15, rest: .1,          // le altre partenze, e tutti gli altri rami insieme
@@ -155,19 +156,19 @@ const Engine = (() => {
     return v[1];
   }
 
-  function Graph(edges = []) {
+  function Graph() {
     const out = new Map();   // da -> Map(a -> peso)
     const add = (a, b, w) => { if (a === b) return; if (!out.has(a)) out.set(a, new Map()); const m = out.get(a); m.set(b, (m.get(b) || 0) + w); };
     const g = {
       opened: new Set(), add,
-      async open(id, radio) {
+      // solo: la pagina Deezer è di omonimi, i suoi "simili" non valgono
+      async open(id, radio, solo) {
         if (g.opened.has(id)) return;
         g.opened.add(id);
+        if (solo) return;
         const [rel, mix] = await Promise.all([relatedTo(id).catch(() => []), radio ? radioOf(id).catch(() => []) : []]);
         rel.forEach((b, i) => add(id, b, 1 - .6 * i / Math.max(rel.length, 1)));
         mix.forEach(([b, c]) => add(id, b, .4 * Math.sqrt(c)));
-        // legami scelti a mano
-        for (const [a, b] of edges) if (a === id) add(a, b, 1.1); else if (b === id) add(b, a, .6);
       },
       heard(r, id, scenes) {
         const near = new Set(), fake = new Set(scenes.filter(x => x[0] === r).map(x => x[1]));
@@ -270,23 +271,32 @@ const Engine = (() => {
     for (const id of need) if (!facts.has(id) && !unsure.has(id)) { facts.set(id, { genres: [], since: 0 }); keep('g' + id, [[], 0, false]); }
   }
 
-  // la scena di un disco: lega l'albero a quell'album, non a tutta la carriera dell'artista
-  const WIDE = /^(rock|pop|jazz|hip hop|electronic|folk|classical|r&b|soul|blues|metal|alternative|alternative rock|indie rock|dance|experimental|avant-garde|pop rock|hard rock|heavy metal|soft rock|rock and roll|edm|country)$/i;
-  async function scene(s) {
-    const pick = s.genres.filter(g => !WIDE.test(g)).slice(0, 4);
-    if (!pick.length) return [];
-    let v = held('s' + s.alb);
+  // la scena di un disco: chi ha i suoi generi, prima dallo stesso paese e dagli stessi anni.
+  // Lega l'albero a quell'album, non a tutta la carriera (né agli omonimi) dell'artista
+  const WIDE = /^(rock|pop|jazz|hip hop|electronic|folk|classical|r&b|soul|blues|metal|alternative|alternative rock|indie rock|indie pop|dance|experimental|avant-garde|pop rock|hard rock|heavy metal|soft rock|rock and roll|edm|country|singer-songwriter|techno|downtempo)$/i;
+  async function scene(s, prof = {}) {
+    const all = [...new Set([...(s.genres || []), ...(prof.genres || [])])];
+    let pick = all.filter(g => !WIDE.test(g)).slice(0, 5);
+    const lands = prof.country ? [prof.country] : SPOKEN[prof.lang] || [];
+    // solo generi larghi ("Hip Hop"): servono il paese o la lingua per dire qualcosa
+    const wide = !pick.length;
+    if (wide) pick = [...new Set([...all, ...(prof.broad || [])])].slice(0, 3);
+    if (!pick.length || (wide && !lands.length)) return [];
+    let v = held('s2' + s.alb);
     if (!v) {
-      // dal nome del genere al suo identificativo, passando dalla sua voce su Wikipedia
-      const { pages = [] } = await wiki('en', { titles: pick.flatMap(g => { const l = g[0] + g.slice(1).toLowerCase(); return [l, l + ' music']; }).join('|'), redirects: 1, prop: 'pageprops|description', ppprop: 'wikibase_item' });
-      const ids = [...new Set(pages.filter(p => p.pageprops?.wikibase_item && /music|genre/i.test(p.description || '')).map(p => p.pageprops.wikibase_item))];
+      // dal nome del genere al suo identificativo su Wikidata
+      const names = pick.flatMap(g => [g.toLowerCase(), g.toLowerCase() + ' music']);
+      const ids = [...new Set((await sparql(`SELECT ?top WHERE { VALUES ?nm { ${names.map(n => quote(n) + '@en').join(' ')} } ?top rdfs:label|skos:altLabel ?nm. ?top wdt:P31/wdt:P279* wd:Q188451. }`)).map(r => r.top.value.split('/').pop()))];
       if (!ids.length) return [];
-      const rows = await sparql(`SELECT ?a (SAMPLE(?d) AS ?dz) (SAMPLE(?l) AS ?name) (COUNT(DISTINCT ?g) AS ?k) (SAMPLE(?s) AS ?links) (MIN(?y) AS ?since) (GROUP_CONCAT(DISTINCT ?c) AS ?from) WHERE { VALUES ?g { ${ids.map(i => 'wd:' + i).join(' ')} } ?a wdt:P136 ?g; wdt:P2722 ?d; wikibase:sitelinks ?s; rdfs:label ?l. FILTER(lang(?l)="en" && ?s > 2) OPTIONAL { { ?a wdt:P495 ?c } UNION { ?a wdt:P27 ?c } } OPTIONAL { { ?a wdt:P571 ?b } UNION { ?a wdt:P2031 ?b } BIND(YEAR(?b) AS ?y) } } GROUP BY ?a ORDER BY DESC(?k) DESC(?links) LIMIT 900`, 10000);
-      const all = rows.map(r => ({ dz: +r.dz.value, name: r.name.value, k: +r.k.value, links: +r.links.value, since: +r.since?.value || 0, from: (r.from?.value || '').split(' ').filter(Boolean) }));
-      const me = all.find(a => a.dz === s.dz) || all.find(a => norm(a.name) === norm(s.artist)) || { from: [], since: +s.year || 0 };
-      const worth = a => a.k + (a.from.some(c => me.from.includes(c)) ? .9 : 0) + (me.since && a.since ? .6 * Math.exp(-Math.abs(a.since - me.since) / 8) : 0) + .12 * Math.log(a.links + 1);
-      v = all.filter(a => a.dz !== s.dz && norm(a.name) !== norm(s.artist)).sort((a, b) => worth(b) - worth(a)).slice(0, 16).map(a => [a.dz, a.name]);
-      keep('s' + s.alb, v);
+      // anche i sottogeneri: chi fa trap fa anche hip hop
+      const rows = await sparql(`SELECT ?a (SAMPLE(?d) AS ?dz) (SAMPLE(?l) AS ?name) (COUNT(DISTINCT ?top) AS ?k) (SAMPLE(?s) AS ?links) (MIN(?y) AS ?since) (GROUP_CONCAT(DISTINCT ?iso) AS ?from) WHERE { VALUES ?top { ${ids.map(i => 'wd:' + i).join(' ')} } ?g wdt:P279* ?top. ?a wdt:P136 ?g; wdt:P2722 ?d; wikibase:sitelinks ?s; rdfs:label ?l. FILTER(lang(?l)="en") ${wide ? `VALUES ?iso { ${lands.map(quote).join(' ')} } ?c wdt:P297 ?iso. { ?a wdt:P495 ?c } UNION { ?a wdt:P27 ?c }` : 'OPTIONAL { { ?a wdt:P495 ?c } UNION { ?a wdt:P27 ?c } ?c wdt:P297 ?iso }'} OPTIONAL { { ?a wdt:P571 ?b } UNION { ?a wdt:P2031 ?b } BIND(YEAR(?b) AS ?y) } } GROUP BY ?a ORDER BY DESC(?k) DESC(?links) LIMIT 900`, 15000);
+      const found = rows.map(r => ({ dz: +r.dz.value, name: r.name.value, k: +r.k.value, links: +r.links.value, since: +r.since?.value || 0, from: (r.from?.value || '').split(' ').filter(Boolean) }));
+      const me = found.find(a => a.dz === s.dz) || { from: lands, since: prof.since || +(s.date || '').slice(0, 4) || 0 };
+      const year = me.since || +(s.date || '').slice(0, 4) || 0;
+      // stessi generi prima di tutto, poi stesso paese, poi stessi anni; a parità, chi è meno noto
+      const worth = a => a.k + (a.from.some(c => me.from.includes(c)) ? 1.2 : 0) + (year && a.since ? .6 * Math.exp(-Math.abs(a.since - year) / 8) : 0) - .12 * Math.log(a.links + 1);
+      v = found.filter(a => a.dz !== s.dz && norm(a.name) !== norm(s.artist)).sort((a, b) => worth(b) - worth(a)).slice(0, 24).map(a => [a.dz, a.name]);
+      keep('s2' + s.alb, v);
     }
     v.forEach(a => meet(a[0], a[1]));
     return v.map(a => a[0]);
@@ -378,24 +388,31 @@ const Engine = (() => {
   function grade(raw) {
     const m = raw.match(/\{\{\s*(?:rating|stars?)\s*\|\s*([\d.]+)\s*\|\s*(\d+)/i) || plain(raw).match(/([\d.]+)\s*\/\s*(\d+)/);
     if (m && +m[2] && +m[1] <= +m[2]) return { text: `${m[1]}/${m[2]}`, pct: m[1] / m[2] * 100 };
-    const letter = plain(raw).match(/^[A-F][+\-–−]?$/);
-    return letter ? { text: letter[0] } : null;
+    // voti a lettera in centesimi: A+ 100, A 95, A− 90, B+ 85 … F 20
+    const letter = plain(raw).match(/^([A-F])([+\-–−]?)$/);
+    if (!letter) return null;
+    const base = { A: 95, B: 80, C: 65, D: 50, E: 35, F: 20 }[letter[1]], sign = letter[2] === '+' ? 5 : letter[2] ? -5 : 0;
+    return { text: letter[0], pct: letter[1] === 'F' ? 20 : base + sign };
   }
   function readPage(wt) {
     const text = wt.replace(/<!--[\s\S]*?-->/g, '').replace(/<ref[^>]*\/>/gi, '').replace(/<ref[\s\S]*?<\/ref>/gi, '');
-    const box = template(text, /\{\{\s*infobox album/i) || {}, rate = template(text, /\{\{\s*(?:album|music) (?:ratings|reviews)/i) || {}, reviews = [];
-    for (let i = 1; i < 25; i++) {
-      const g = rate[`rev${i}`] && grade(rate[`rev${i}score`] || '');
-      if (g) reviews.push({ by: plain(rate[`rev${i}`]), ...g });
+    const box = template(text, /\{\{\s*infobox album/i) || {}, reviews = [];
+    // tutti i riquadri di voti (spesso uno all'uscita e uno retrospettivo); un outlet conta una volta
+    const boxes = [], RATE = /\{\{\s*(?:album|music) (?:ratings|reviews)/i;
+    for (let rest = text, m; (m = RATE.exec(rest)); rest = rest.slice(m.index + m[0].length)) boxes.push(template(rest, RATE));
+    for (const rate of boxes) for (let i = 1; i < 25; i++) {
+      const g = rate[`rev${i}`] && grade(rate[`rev${i}score`] || ''), by = g && plain(rate[`rev${i}`]);
+      if (g && !reviews.some(r => norm(r.by) === norm(by))) reviews.push({ by, ...g });
     }
-    const mc = grade(rate.mc || ''), nums = reviews.filter(r => r.pct != null);
+    const mc = boxes.map(r => grade(r.mc || '')).find(Boolean), nums = reviews.filter(r => r.pct != null);
     const score = nums.length ? { value: Math.round(nums.reduce((a, r) => a + r.pct, 0) / nums.length), of: nums.length }
       : mc ? { value: Math.round(mc.pct), of: 0 } : null;
     const links = (box.genre || '').match(/\[\[[^\]]+\]\]/g) || [];
     return { box, score, reviews: reviews.map(({ by, text }) => ({ by, text })), genres: [...new Set(links.map(l => genreName(plain(l))))].filter(g => g.length < 32),
       year: (plain(box.released) + (box.released || '')).match(/\b(?:19|20)\d\d\b/)?.[0] };
   }
-  const pack = d => ({ score: d.score, reviews: d.reviews, wikiGenres: d.genres.slice(0, 6), wikiYear: d.year });
+  // da Wikipedia solo voti e anno: i generi degli album vengono da MusicBrainz, Wikidata e Deezer
+  const pack = d => ({ score: d.score, reviews: d.reviews, wikiYear: d.year });
   // tanti album in poche richieste: prima solo le descrizioni ("1996 studio album by Swans"), poi il testo
   async function criticise(list) {
     const todo = [], want = new Map();
@@ -449,7 +466,7 @@ const Engine = (() => {
         if (d.box.artist) for (const [x, t] of page) if (t === p.title) { Object.assign(x, pack(d)); x.read = true; }
       }
     });
-    for (const x of todo) keep('w' + x.alb, x.read || x.kind ? { score: x.score, reviews: x.reviews, wikiGenres: x.wikiGenres, wikiYear: x.wikiYear, kind: x.kind, weight: x.weight, read: x.read } : null);
+    for (const x of todo) keep('w' + x.alb, x.read || x.kind ? { score: x.score, reviews: x.reviews, wikiYear: x.wikiYear, kind: x.kind, weight: x.weight, read: x.read } : null);
   }
   // una voce lunga su Wikipedia è il segno di un disco che conta
   const worth = (x, top) => Math.log((x.fans || 0) + 2) / top + (x.kind === 'si' ? .2 + .28 * Math.min(1.6, Math.log(1 + (x.weight || 0) / 4)) : 0) + (x.score && x.score.of !== 1 ? .5 * (x.score.value - 72) / 28 : 0);
@@ -458,8 +475,7 @@ const Engine = (() => {
     const top = Math.log(Math.max(...list.map(x => x.fans), 1) + 2);
     for (const x of list.filter(x => x.kind !== 'no').sort((a, b) => worth(b, top) - worth(a, top))) {
       // omonimi: i generi del disco devono c'entrare qualcosa con l'artista o con i suoi vicini
-      if (x.wikiGenres?.length && !facts.get(x.dz)?.sure && !taste.fits(x.wikiGenres, x.dz)) continue;
-      if (x.kind === 'si' && x.wikiGenres?.length) return x;   // Wikipedia ha già detto di chi è e che cos'è
+      if (x.kind === 'si' && x.read) return x;   // Wikipedia ha già detto di chi è e che cos'è
       let v = held('d' + x.alb);
       if (!v) { const d = await deezer('album/' + x.alb); v = [d.artist.id, (d.contributors || []).map(c => c.id), d.nb_tracks, (d.genres?.data || []).map(g => g.name), d.duration]; keep('d' + x.alb, v); }
       const [who, all, tracks, genres, long] = v;
@@ -473,6 +489,99 @@ const Engine = (() => {
   }
   // i generi di Deezer sono larghi: si usano solo quando non c'è di meglio
   const BROAD = { 'Electro': 'Electronic', 'Rap/Hip Hop': 'Hip Hop', 'Alternative': 'Alternative', 'Films/Games': '', 'Kids': '', 'Classical': 'Classical', 'Singer & Songwriter': 'Singer-Songwriter', 'Techno/House': 'Techno', 'Chill Out/Trip-Hop/Lounge': 'Downtempo', 'Indie Pop/Folk': 'Indie Pop', 'Indie Rock/Rock pop': 'Indie Rock', 'International Pop': 'Pop', 'Metal': 'Metal', 'Film Scores': '', 'Dance': 'Dance' };
+
+  /* ---------- 4. il disco di partenza: generi, lingua, paese, omonimi ---------- */
+  // MusicBrainz chiede al massimo una richiesta al secondo
+  let lastBrainz = 0, brainzLine = Promise.resolve();
+  function brainz(path) {
+    const go = brainzLine.then(async () => {
+      for (let i = 0; ; i++) {
+        await wait(Math.max(0, lastBrainz + 1100 - performance.now()));
+        lastBrainz = performance.now();
+        const r = await fetch('https://musicbrainz.org/ws/2/' + path + (path.includes('?') ? '&' : '?') + 'fmt=json', { signal: AbortSignal.timeout(12000) }).catch(e => e);
+        if (r.ok) return r.json();
+        if (i >= 2 || (r.status && r.status !== 503 && r.status !== 429)) throw new Error(r.status || r.message);
+        await wait(1500 * (i + 1));
+      }
+    });
+    brainzLine = go.catch(() => {});
+    return go;
+  }
+  const tags = list => (list || []).filter(g => g.count > 0).sort((a, b) => b.count - a.count).map(g => genreName(g.name)).filter(g => !ODD.test(g));
+  const quote = s => '"' + s.replace(/["\\]/g, ' ') + '"';
+  // il disco su MusicBrainz: i suoi generi, quelli dell'artista, paese, anno d'inizio, voti degli utenti
+  // il disco su MusicBrainz, cercato per titolo e artista
+  async function groupOf(artist, title) {
+    const found = await brainz(`release-group?limit=8&query=${encodeURIComponent(`releasegroup:${quote(title)} AND artist:${quote(artist)}`)}`);
+    const me = c => norm(c.name) === norm(artist) || norm(c.artist?.name) === norm(artist);
+    const rg = found['release-groups']?.find(r => bare(r.title) === bare(title) && r['artist-credit']?.some(me));
+    if (!rg) return null;
+    const d = await brainz(`release-group/${rg.id}?inc=genres+ratings`);
+    return { id: rg.id, who: rg['artist-credit'].find(me)?.artist?.id, genres: tags(d.genres),
+      rating: d.rating?.['votes-count'] ? { value: Math.round(d.rating.value * 20), of: d.rating['votes-count'] } : null };
+  }
+  // i voti degli utenti di MusicBrainz, da 0 a 100: separati da quelli della critica
+  async function users(n) {
+    const p = held('p' + n.alb);
+    if (p?.mb) return p.rating || null;
+    let v = held('u' + n.alb);
+    if (v === undefined) { v = (await groupOf(people.get(n.dz)?.name || n.artist, tidy(n.title)))?.rating || 0; keep('u' + n.alb, v); }
+    return v || null;
+  }
+  async function brainzOf(s, title) {
+    const out = { genres: [], mine: [], country: '', since: 0, rating: null, byLink: false };
+    const rg = await groupOf(s.artist, title);
+    let who = rg?.who;
+    if (rg) Object.assign(out, { genres: rg.genres, mine: rg.genres, rating: rg.rating, mb: rg.id });
+    // senza il disco, l'artista solo se MusicBrainz lo lega proprio a questa pagina Deezer
+    if (!who) { who = (await brainz(`url?resource=${encodeURIComponent('https://www.deezer.com/artist/' + s.dz)}&inc=artist-rels`).catch(() => null))?.relations?.[0]?.artist?.id; out.byLink = !!who; }
+    if (who) {
+      const a = await brainz(`artist/${who}?inc=genres`);
+      out.genres = [...new Set([...out.genres, ...tags(a.genres)])];
+      out.country = a.country || a.area?.['iso-3166-1-codes']?.[0] || '';
+      out.since = +(a['life-span']?.begin || '').slice(0, 4) || 0;
+    }
+    out.genres = out.genres.slice(0, 8);
+    return out;
+  }
+  // la lingua dei titoli, dalle parole più comuni
+  const WORDS = Object.fromEntries(Object.entries({
+    it: 'il lo la gli le un una di del della dei che non per con sono mi ti ci ma come più quando io tu noi voi nel alla al se mai vita amore cuore notte sempre ancora quelli',
+    es: 'el los las un una del que no por con soy mi te es pero como más cuando yo tú y en al se vida amor corazón noche siempre todo nada quiero',
+    fr: 'le les un une du des que ne pas pour avec je tu nous vous est mais comme plus quand dans sur toi moi vie amour coeur nuit toujours',
+    pt: 'o os as um uma do da que não por com sou eu você é mas como mais quando em no na meu minha vida amor coração noite sempre',
+    de: 'der die das ein eine und nicht mit ich du wir ist aber wie mehr wenn von zu im auf dich mich liebe herz nacht immer',
+    en: 'the a an of and to in is you i me my your we not for with on it be love heart night all what this that don\'t can\'t',
+  }).map(([k, v]) => [k, new Set(v.split(' '))]));
+  function language(titles) {
+    const n = {};
+    for (const w of titles.join(' ').toLowerCase().replace(/\(feat[^)]*\)|\[[^\]]*\]/g, ' ').split(/[^\p{L}']+/u)) for (const [k, set] of Object.entries(WORDS)) if (set.has(w)) n[k] = (n[k] || 0) + 1;
+    const [a, b] = Object.entries(n).sort((x, y) => y[1] - x[1]);
+    return a && a[1] >= 3 && a[1] >= 1.5 * (b?.[1] || 0) ? a[0] : '';
+  }
+  // dove si parla quella lingua (codici ISO). Inglese e Svizzera hanno troppe lingue o paesi per dire qualcosa
+  const SPOKEN = { it: ['IT', 'SM'], es: ['ES', 'MX', 'AR', 'CO', 'CL', 'PE', 'VE', 'PR', 'CU', 'UY'], fr: ['FR', 'BE'], pt: ['BR', 'PT', 'AO'], de: ['DE', 'AT'] };
+  // tutto quello che si sa del disco di partenza, senza Wikipedia
+  async function profile(s) {
+    let v = held('p' + s.alb);
+    if (!v) {
+      const [d, top] = await Promise.all([deezer('album/' + s.alb), deezer(`artist/${s.dz}/top?limit=50`).catch(() => ({ data: [] }))]);
+      const lang = language([d.title, ...(d.tracks?.data || []).map(t => t.title)]), theirs = language(top.data.map(t => t.title));
+      const inTop = top.data.some(t => t.album?.id === s.alb || bare(t.album?.title) === bare(d.title));
+      const mb = await brainzOf(s, tidy(d.title)).catch(() => ({ genres: [], mine: [], country: '', since: 0, rating: null, failed: true }));
+      // la pagina Deezer mescola omonimi, e i suoi "simili" sono di un altro artista, quando il disco
+      // non è tra i suoi brani più ascoltati e non torna la lingua (o il paese che MusicBrainz lega a quella pagina)
+      const away = lang && (theirs ? theirs !== lang : lang !== 'en' && !(mb.byLink && SPOKEN[lang]?.includes(mb.country)));
+      const other = !inTop && top.data.length > 0 && !!away;
+      // in quel caso l'artista trovato da MusicBrainz attraverso la pagina Deezer è l'omonimo
+      if (other && mb.byLink) Object.assign(mb, { genres: mb.mine, country: '', since: 0 });
+      delete mb.mine;
+      v = { broad: [...new Set((d.genres?.data || []).map(g => BROAD[g.name] ?? g.name))].filter(Boolean), lang, other, ...mb };
+      // se MusicBrainz non ha risposto si riprova la prossima volta
+      if (!mb.failed) keep('p' + s.alb, v);
+    }
+    return v;
+  }
 
   /* ---------- 6. albero ---------- */
   const JUNK = /^(various artists?|soundtrack|cast|karaoke|the karaoke|artisti vari|multi.?interpr)/i;
@@ -505,6 +614,7 @@ const Engine = (() => {
     // radici e contesto insieme, ognuno col suo peso
     const anchors = [...roots.map((r, i) => ({ ids: [r], w: 1, near: near[i] })), ...ctx.map((c, i) => ({ ...c, near: side[i] }))], alone = anchors.filter(a => !a.crowd);
     const aim = alone.reduce((s, a) => s + a.w * fame(a.ids[0]), 0) / alone.reduce((s, a) => s + a.w, 0) - P.below;
+    const goal = Math.min(aim, P.ceil);
     // di un gruppo contano i tre che somigliano di più: un albero vario non deve annacquarsi
     const alike = (ids, id) => { const v = ids.filter(x => taste.own.has(x)).map(x => taste.like(x, id)).sort((a, b) => b - a).slice(0, 3); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
     // somiglianza di genere con le radici più vicine; chi non ha generi noti resta neutro
@@ -522,8 +632,8 @@ const Engine = (() => {
     };
     // quanto la fama di un artista è giusta a una certa distanza da te
     const deep = (id, depth) => {
-      const d = fame(id) - (aim - P.step * (depth - 1));
-      return 1 - P.deep + P.deep * Math.max(.08, Math.exp(-d * d / (2 * (d > 0 ? .7 : 1.1) ** 2)));
+      const d = fame(id) - (goal - P.step * (depth - 1));
+      return 1 - P.deep + P.deep * Math.max(.02, Math.exp(-d * d / (2 * (d > 0 ? .6 : 1.1) ** 2)));
     };
     return { links, near, taste, prize, deep, known: alone.map(a => [a.ids[0], a.near]) };
   }
@@ -568,17 +678,16 @@ const Engine = (() => {
   // la nota dice perché è lì, e solo cose vere
   function why(c, { known, taste }, upAlbum) {
     const up = people.get(c.up).name, his = heard(c.up, upAlbum, { taste });
-    const common = heard(c.dz, c.wikiGenres, { taste }).filter(g => his.includes(g)).sort((a, b) => taste.rare(b) - taste.rare(a)).slice(0, 2);
+    const common = heard(c.dz, [], { taste }).filter(g => his.includes(g)).sort((a, b) => taste.rare(b) - taste.rare(a)).slice(0, 2);
     // si dice solo quando unisce due gusti lontani: tra artisti già vicini è ovvio
     const mine = known.find(k => k[0] === c.root)?.[1];
     const apart = (id, near) => (near.get(c.root) || 0) < .3 && (mine?.get(id) || 0) < .3;
     const from = known.filter(([id, near]) => id !== c.root && id !== c.up && near.get(c.dz) > .3 && apart(id, near)).map(k => people.get(k[0]).name).slice(0, 2);
     return (common.length ? `Like ${up}: ${list(common.map(x => x.toLowerCase()))}.` : `Close to ${up.replace(/\.$/, '')}.`) + (from.length ? ` You also get here from ${list(from)}.` : '');
   }
-  const outfit = (found, j) => found.map(c => dress(c, j, found.find(x => x.dz === c.up)?.wikiGenres));
+  const outfit = (found, j) => found.map(c => dress(c, j));
   function dress(c, j, upAlbum) {
-    const f = { genres: j.taste.of(c.dz), since: facts.get(c.dz)?.since || 0 }, up = j.taste.of(c.up), own = c.wikiGenres?.length ? c.wikiGenres
-      : f.genres.length ? [...f.genres].sort((a, b) => (up.includes(b) ? 5 : 0) + j.taste.rare(b) - (up.includes(a) ? 5 : 0) - j.taste.rare(a)).slice(0, 5) : c.broad || [];
+    const f = { genres: j.taste.of(c.dz), since: facts.get(c.dz)?.since || 0 }, up = j.taste.of(c.up), own = f.genres.length ? [...f.genres].sort((a, b) => (up.includes(b) ? 5 : 0) + j.taste.rare(b) - (up.includes(a) ? 5 : 0) - j.taste.rare(a)).slice(0, 5) : c.broad || [];
     // le date di Deezer sono spesso ristampe: valgono solo per chi ha cominciato da poco
     const year = c.wikiYear || (f.since >= 2005 && c.date ? c.date.slice(0, 4) : '');
     const n = { id: 'ar-' + c.dz, alb: c.alb, dz: c.dz, artist: people.get(c.dz).name, title: tidy(c.title), cover: c.cover, year, genres: own, score: c.score || null, reviews: c.reviews || [], read: !!c.read, up: c.up };
@@ -613,37 +722,51 @@ const Engine = (() => {
     return (await pool(shelves, 10, a => choose(a, j.taste))).filter(Boolean);
   }
 
-  /* seeds: [{ dz, artist, from }], no: [dz], edges: [[dz, dz]] scritti a mano
+  /* seeds: [{ dz, artist, from }], no: [dz]
      from: la strada che ha portato a quel disco, dal più vicino al più lontano
      starts, rest: le altre partenze e gli altri album già nell'albero. Danno contesto e non vengono riproposti */
-  async function grow(seeds, { no = [], edges = [], starts = [], rest = [], say, sketch, size } = {}) {
-    const roots = [...new Set(seeds.map(s => s.dz).filter(Boolean))], g = Graph(edges), own = new Map(), mine = ++era, scenes = [];
+  async function grow(seeds, { no = [], starts = [], rest = [], say, sketch, size } = {}) {
+    const roots = [...new Set(seeds.map(s => s.dz).filter(Boolean))], g = Graph(), own = new Map(), mine = ++era, scenes = [];
     const live = () => { if (mine !== era) throw new Error('superato'); };
     for (const s of seeds) if (s.dz) {
       meet(s.dz, s.main || s.artist);
       // conta il disco che hai scelto, non tutta la carriera dell'artista
-      if (s.genres?.length && s.read) own.set(s.dz, [...new Set([...(own.get(s.dz) || []), ...s.genres])]);
+      if (s.genres?.length) own.set(s.dz, [...new Set([...(own.get(s.dz) || []), ...s.genres])]);
     }
     const ctx = context(seeds, starts, rest, no), near = ctx.filter(c => !c.crowd).flatMap(c => c.ids), far = ctx.filter(c => c.crowd).flatMap(c => c.ids);
     for (const n of [...seeds.flatMap(s => s.from || []), ...starts, ...rest]) if (n.dz) {
       meet(n.dz, n.main || n.artist);
-      if (n.read && n.genres?.length && !own.has(n.dz) && !roots.includes(n.dz)) own.set(n.dz, n.genres);
+      if (n.genres?.length && !own.has(n.dz) && !roots.includes(n.dz)) own.set(n.dz, n.genres);
     }
-    size ||= Math.min(60, 20 + 9 * roots.length);
+    size ||= Math.min(70, 30 + 8 * roots.length);
+    // prima di tutto, che cosa sono davvero i dischi di partenza
+    const profs = new Map((await pool(seeds.filter(s => s.dz), 3, async s => [s, await profile(s).catch(() => ({}))])).filter(Boolean));
+    const solo = new Set();
+    for (const [s, p] of profs) {
+      if (p.other) solo.add(s.dz);
+      // i generi del disco, quando Wikipedia non li ha
+      const mine = s.genres?.length ? s.genres : p.genres?.length ? p.genres : p.broad || [];
+      if (mine.length && !own.has(s.dz)) own.set(s.dz, mine);
+    }
+    live();
     await Promise.all([
-      pool([...roots, ...no], 8, id => g.open(id, true)),
+      pool([...roots, ...no], 8, id => g.open(id, true, solo.has(id))),
       pool([...near, ...far.slice(0, 24)], 8, id => g.open(id, false)),
-      pool(seeds.filter(s => s.dz), 3, async s => (await scene(s).catch(() => [])).forEach((id, i) => { g.add(s.dz, id, 1.1 - .04 * i); scenes.push([s.dz, id, 1.1 - .04 * i]); })),
+      pool(seeds.filter(s => s.dz), 3, async s => (await scene(s, profs.get(s)).catch(() => [])).forEach((id, i) => { g.add(s.dz, id, 1.1 - .03 * i); if (!solo.has(s.dz)) scenes.push([s.dz, id, 1.1 - .03 * i]); })),
       pool([...roots, ...near], 6, fansOf),
     ]);
     // si apre la mappa dove portano cammino e generi insieme, a due riprese
-    for (const n of [Math.min(26, 12 + 4 * roots.length), Math.min(18, 10 + 3 * roots.length)]) {
+    // a tre riprese, e ogni volta più in basso: si aprono i vicini che somigliano e sono meno noti,
+    // così anche da un disco famoso si arriva alla nicchia
+    const rounds = [Math.min(26, 12 + 4 * roots.length), Math.min(22, 10 + 3 * roots.length), Math.min(18, 8 + 3 * roots.length)];
+    for (const [i, n] of rounds.entries()) {
       say?.('artisti', g.links().size);
       await learn([...g.links().keys()]).catch(() => {});
-    live();
+      live();
       const j = judge(g, roots, no, own, ctx);
-      const next = [...j.links.keys()].filter(id => !g.opened.has(id)).map(id => [id, j.prize(id)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
-      await pool(next, 8, id => g.open(id, roots.length < 3 && j.near.some(m => m.get(id) > .5)));
+      const next = [...j.links.keys()].filter(id => !g.opened.has(id)).map(id => [id, j.prize(id) * j.deep(id, 2 + i)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
+      // la radio di un artista porta a nomi più piccoli dei suoi "simili"
+      await pool(next, 8, id => g.open(id, roots.length < 3 && (i > 0 || j.near.some(m => m.get(id) > .5))));
     }
     // stesso genere ma pubblico tutto diverso: chi arriva dalla scena deve avere anche una strada fra gli ascoltatori
     for (const [r, id, w] of scenes) g.add(r, id, w * (g.heard(r, id, scenes) - 1));
@@ -670,12 +793,14 @@ const Engine = (() => {
   // voti, generi e anno di un album scelto a mano
   async function polish(s) {
     meet(s.dz, s.main || s.artist);
-    await Promise.all([criticise([s]).catch(() => {}), learn([s.dz]).catch(() => {})]);
-    const f = facts.get(s.dz) || { genres: [], since: 0 };
-    return { id: 'al-' + s.alb, alb: s.alb, dz: s.dz, artist: s.artist, title: s.title, cover: s.cover, year: s.wikiYear || (f.since >= 2005 && s.date ? s.date.slice(0, 4) : ''), genres: s.wikiGenres?.length ? s.wikiGenres : f.genres.slice(0, 5), score: s.score || null, reviews: s.reviews || [], read: !!s.read, note: '' };
+    const [p] = await Promise.all([profile(s).catch(() => ({})), criticise([s]).catch(() => {}), learn([s.dz]).catch(() => {})]);
+    // i generi del disco prima di quelli dell'artista; quelli dell'artista solo se è proprio lui
+    const f = !p.other && facts.get(s.dz) || { genres: [], since: 0 };
+    const genres = p.genres?.length ? p.genres.slice(0, 5) : f.genres.length ? f.genres.slice(0, 5) : p.broad || [];
+    return { id: 'al-' + s.alb, alb: s.alb, dz: s.dz, artist: s.artist, title: s.title, cover: s.cover, year: s.wikiYear || (f.since >= 2005 && s.date ? s.date.slice(0, 4) : ''), genres, score: s.score || null, reviews: s.reviews || [], users: p.rating || undefined, read: !!s.read, note: '' };
   }
 
-  return { P, JUNK, grow, seed, polish, deezer: path => deezer(path, true), jsonp, wiki, norm, bare, tidy, readPage, plain, genreName, people, facts,
+  return { P, JUNK, grow, seed, polish, profile, language, users, deezer: path => deezer(path, true), jsonp, wiki, norm, bare, tidy, readPage, plain, genreName, people, facts,
     // per le prove
     Graph, closeness, together, judge, grade, learn, fansOf, pool, shortlist, scene, name: (id, n) => meet(id, n), forget() { store = {}; localStorage.removeItem(KEY); } };
 })();

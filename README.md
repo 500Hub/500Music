@@ -10,8 +10,9 @@ A static page with no server and no build step. It runs entirely in the visitor'
 
 - **Deezer**: related artists, discographies, covers, track lists and 30-second previews.
 - **iTunes**: track list and previews for an album that Deezer doesn't have.
-- **Wikipedia**: album pages, critics' scores, album genres and descriptions.
-- **Wikidata**: artists' genres and the year they started.
+- **MusicBrainz**: album and artist genres, the artist's country and user ratings.
+- **Wikipedia**: critics' scores (outlet by outlet) and album descriptions.
+- **Wikidata**: artists' genres, country and the year they started, and other artists of the same genres.
 
 No API key is needed: every request goes straight from the browser to these public services.
 
@@ -41,7 +42,6 @@ A local copy keeps its own profile and tree, separate from the ones saved on the
 
 - `index.html`: the page, the drawing of the tree and the player.
 - `engine.js`: the engine that finds and ranks the records to suggest.
-- `legami.js`: hand-picked links between artists that the engine also uses.
 - `test/`: the tests, with saved Wikipedia pages in `test/esempi/`.
 
 ## Tests

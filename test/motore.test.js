@@ -23,10 +23,11 @@ test('grade legge i voti scritti a mano, anche con note intorno', () => {
   assert.deepEqual(copia(Engine.grade('80/100')), { text: '80/100', pct: 80 });
 });
 
-test('grade tiene i voti a lettera ma senza percentuale', () => {
-  assert.deepEqual(copia(Engine.grade('A')), { text: 'A' });
-  assert.deepEqual(copia(Engine.grade('B+')), { text: 'B+' });
-  assert.deepEqual(copia(Engine.grade('A−')), { text: 'A−' }); // segno meno tipografico, come su Wikipedia
+test('grade converte i voti a lettera in centesimi', () => {
+  assert.deepEqual(copia(Engine.grade('A')), { text: 'A', pct: 95 });
+  assert.deepEqual(copia(Engine.grade('B+')), { text: 'B+', pct: 85 });
+  assert.deepEqual(copia(Engine.grade('A−')), { text: 'A−', pct: 90 }); // segno meno tipografico, come su Wikipedia
+  assert.deepEqual(copia(Engine.grade('F')), { text: 'F', pct: 20 });
 });
 
 test('grade scarta ciò che non è un voto', () => {
@@ -75,25 +76,26 @@ test('readPage, Soundtracks for the Blind: voti, generi in {{hlist}}, anno scrit
   assert.match(d.box.artist, /Swans/);
 });
 
-test('readPage, Remain in Light: le lettere contano tra le recensioni ma non nella media', () => {
+test('readPage, Remain in Light: le lettere contano anche nella media', () => {
   const d = copia(Engine.readPage(esempio('remain-in-light')));
   assert.equal(d.year, '1980'); // da {{Start date|1980|10|8}}
   assert.equal(d.genres.length, 9);
   assert.deepEqual(d.genres.slice(0, 3), ['New Wave', 'Post-Punk', 'Funk Rock']);
   assert.equal(d.reviews.length, 10);
   assert.deepEqual(d.reviews.find(r => r.text === 'A'), { by: "Christgau's Record Guide", text: 'A' });
-  assert.deepEqual(d.score, { value: 100, of: 9 });
+  assert.deepEqual(d.score, { value: 100, of: 10 });
 });
 
-test('readPage, Kid A: commenti nel campo genere, sinonimi, solo il primo riquadro dei voti', () => {
+test('readPage, Kid A: commenti nel campo genere, sinonimi, tutti e due i riquadri dei voti', () => {
   const d = copia(Engine.readPage(esempio('kid-a')));
   assert.equal(d.year, '2000');
   assert.deepEqual(d.genres, ['Electronic', 'Post-Rock', 'Art Rock', 'Experimental Rock', 'Ambient']);
-  // la pagina ha due riquadri "Music ratings" (all'uscita e retrospettivo): il motore legge il primo
-  assert.equal(d.reviews.length, 10);
+  // la pagina ha due riquadri "Music ratings" (all'uscita e retrospettivo): contano tutti e due
+  assert.equal(d.reviews.length, 18);
   assert.deepEqual(d.reviews[0], { by: 'Chicago Sun-Times', text: '3.5/4' });
   assert.deepEqual(d.reviews[3], { by: 'Melody Maker', text: '1.5/5' });
-  assert.deepEqual(d.score, { value: 70, of: 8 });
+  assert.deepEqual(d.reviews[10], { by: 'AllMusic', text: '5/5' });
+  assert.deepEqual(d.score, { value: 82, of: 18 });
 });
 
 test('readPage su una pagina vuota o senza riquadri non si rompe', () => {

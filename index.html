@@ -259,12 +259,24 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   <p id="src">Connections, discographies, tracks and covers: Deezer. Scores, genres and descriptions: Wikipedia and Wikidata.</p>
 </aside>
 
+<script>
+/* i salvataggi si chiamavano radici-…: li sposta sui nomi nuovi una volta sola, prima che engine.js li legga */
+try {
+  for (const k of ['profilo', 'albero-en', 'grafo-3']) {
+    const v = localStorage.getItem('radici-' + k);
+    if (v === null) continue;
+    localStorage.removeItem('radici-' + k);   // prima si toglie, così c'è posto anche per la cache grande
+    try { if (localStorage.getItem('500music-' + k) === null) localStorage.setItem('500music-' + k, v); }
+    catch { localStorage.setItem('radici-' + k, v); }   // non c'è stato verso: resta com'era
+  }
+} catch {}
+</script>
 <script src="legami.js"></script>
 <script src="engine.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const { norm, bare } = Engine;
-const COL = 350, ROW = 126, PAD = 80, TOP = 150, PROFILE = 'radici-profilo', TREE = 'radici-albero-en';
+const COL = 350, ROW = 126, PAD = 80, TOP = 150, PROFILE = '500music-profilo', TREE = '500music-albero-en';
 
 /* ---------- un profilo solo: gli album da cui parti e gli artisti che non vuoi ---------- */
 let seeds = [], no = [], nodes = [], sel = null, allDisco = false, linked = false;

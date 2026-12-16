@@ -1,0 +1,102 @@
+// Prove del motore sulle parti che leggono il testo di Wikipedia: girano senza rete.
+// Lancia con: npm test   (oppure: node --test test/*.test.js)
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { caricaMotore, esempio } = require('./carica');
+
+const Engine = caricaMotore();
+// gli oggetti nati dentro il motore hanno un altro Object.prototype: li copiamo per confrontarli
+const copia = x => JSON.parse(JSON.stringify(x));
+
+/* ---------- grade: un voto scritto su Wikipedia ---------- */
+
+test('grade legge il template {{Rating|n|max}}, con maiuscole o minuscole', () => {
+  assert.deepEqual(copia(Engine.grade('{{Rating|4|5}}')), { text: '4/5', pct: 80 });
+  assert.deepEqual(copia(Engine.grade('{{rating|3.5|4}}')), { text: '3.5/4', pct: 87.5 });
+});
+
+test('grade legge i voti scritti a mano, anche con note intorno', () => {
+  const g = Engine.grade('9.1/10');
+  assert.equal(g.text, '9.1/10');
+  assert.ok(Math.abs(g.pct - 91) < 1e-9); // 9.1 / 10 * 100 in virgola mobile fa 90.99999999999999
+  assert.deepEqual(copia(Engine.grade('4.5/5 <small>(2008)</small>')), { text: '4.5/5', pct: 90 });
+  assert.deepEqual(copia(Engine.grade('80/100')), { text: '80/100', pct: 80 });
+});
+
+test('grade tiene i voti a lettera ma senza percentuale', () => {
+  assert.deepEqual(copia(Engine.grade('A')), { text: 'A' });
+  assert.deepEqual(copia(Engine.grade('B+')), { text: 'B+' });
+  assert.deepEqual(copia(Engine.grade('A−')), { text: 'A−' }); // segno meno tipografico, come su Wikipedia
+});
+
+test('grade scarta ciò che non è un voto', () => {
+  assert.equal(Engine.grade(''), null);
+  assert.equal(Engine.grade('favorable'), null);
+  assert.equal(Engine.grade('6/5'), null);   // sopra il massimo
+  assert.equal(Engine.grade('3/0'), null);   // massimo zero
+  assert.equal(Engine.grade('Album of the Year'), null);
+});
+
+/* ---------- genreName: nomi dei generi tutti nella stessa forma ---------- */
+
+test('genreName mette le maiuscole e toglie "music"', () => {
+  assert.equal(Engine.genreName('post-rock'), 'Post-Rock');
+  assert.equal(Engine.genreName('experimental music'), 'Experimental');
+  assert.equal(Engine.genreName('  art rock '), 'Art Rock');
+});
+
+test('genreName unisce i sinonimi', () => {
+  assert.equal(Engine.genreName('Electronica'), 'Electronic');
+  assert.equal(Engine.genreName('hip-hop music'), 'Hip Hop');
+  assert.equal(Engine.genreName('synth-pop'), 'Synthpop');
+  assert.equal(Engine.genreName('rhythm and blues'), 'R&B');
+  assert.equal(Engine.genreName('contemporary R&B'), 'R&B');
+  assert.equal(Engine.genreName('intelligent dance music'), 'IDM');
+  assert.equal(Engine.genreName('postpunk'), 'Post-Punk');
+  assert.equal(Engine.genreName("canzone d'autore"), 'Singer-Songwriter');
+});
+
+test('genreName rispetta le sigle e le lettere accentate', () => {
+  assert.equal(Engine.genreName('idm'), 'IDM');
+  assert.equal(Engine.genreName('edm'), 'EDM');
+  assert.equal(Engine.genreName('música popular brasileira'), 'Música Popular Brasileira');
+});
+
+/* ---------- readPage: pagine vere di Wikipedia, salvate in test/esempi ---------- */
+
+test('readPage, Soundtracks for the Blind: voti, generi in {{hlist}}, anno scritto a mano', () => {
+  const d = copia(Engine.readPage(esempio('soundtracks-for-the-blind')));
+  assert.equal(d.year, '1996');
+  assert.deepEqual(d.genres, ['Post-Rock', 'Drone', 'Experimental', 'Avant-Garde']);
+  assert.equal(d.reviews.length, 9);
+  assert.deepEqual(d.reviews[0], { by: 'AllMusic', text: '4.5/5' });
+  assert.deepEqual(d.reviews[8], { by: 'Sputnikmusic', text: '4.5/5' }); // "4.5/5 <small>(2008)</small>"
+  assert.deepEqual(d.score, { value: 86, of: 9 });
+  assert.match(d.box.artist, /Swans/);
+});
+
+test('readPage, Remain in Light: le lettere contano tra le recensioni ma non nella media', () => {
+  const d = copia(Engine.readPage(esempio('remain-in-light')));
+  assert.equal(d.year, '1980'); // da {{Start date|1980|10|8}}
+  assert.equal(d.genres.length, 9);
+  assert.deepEqual(d.genres.slice(0, 3), ['New Wave', 'Post-Punk', 'Funk Rock']);
+  assert.equal(d.reviews.length, 10);
+  assert.deepEqual(d.reviews.find(r => r.text === 'A'), { by: "Christgau's Record Guide", text: 'A' });
+  assert.deepEqual(d.score, { value: 100, of: 9 });
+});
+
+test('readPage, Kid A: commenti nel campo genere, sinonimi, solo il primo riquadro dei voti', () => {
+  const d = copia(Engine.readPage(esempio('kid-a')));
+  assert.equal(d.year, '2000');
+  assert.deepEqual(d.genres, ['Electronic', 'Post-Rock', 'Art Rock', 'Experimental Rock', 'Ambient']);
+  // la pagina ha due riquadri "Music ratings" (all'uscita e retrospettivo): il motore legge il primo
+  assert.equal(d.reviews.length, 10);
+  assert.deepEqual(d.reviews[0], { by: 'Chicago Sun-Times', text: '3.5/4' });
+  assert.deepEqual(d.reviews[3], { by: 'Melody Maker', text: '1.5/5' });
+  assert.deepEqual(d.score, { value: 70, of: 8 });
+});
+
+test('readPage su una pagina vuota o senza riquadri non si rompe', () => {
+  const d = copia(Engine.readPage(''));
+  assert.deepEqual(d, { box: {}, score: null, reviews: [], genres: [] });
+});

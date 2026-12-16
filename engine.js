@@ -677,5 +677,5 @@ const Engine = (() => {
 
   return { P, JUNK, grow, seed, polish, deezer: path => deezer(path, true), jsonp, wiki, norm, bare, tidy, readPage, plain, genreName, people, facts,
     // per le prove
-    Graph, closeness, together, judge, learn, fansOf, pool, shortlist, scene, name: (id, n) => meet(id, n), forget() { store = {}; localStorage.removeItem(KEY); } };
+    Graph, closeness, together, judge, grade, learn, fansOf, pool, shortlist, scene, name: (id, n) => meet(id, n), forget() { store = {}; localStorage.removeItem(KEY); } };
 })();

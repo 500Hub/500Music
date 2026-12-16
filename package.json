@@ -1,0 +1,8 @@
+{
+  "name": "500music",
+  "private": true,
+  "description": "Static site, no build. This file exists only to run the tests: npm test",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

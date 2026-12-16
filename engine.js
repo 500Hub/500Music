@@ -18,9 +18,10 @@ const Engine = (() => {
     restart: .35, steps: 18,        // cammino
     hub: .4,                        // quanto pesa contro chi è vicino a tutti
     many: 1.5,                      // quanto vale piacere a più radici insieme
-    rel: 1, genre: .3, deep: .75,  // pesi di vicinanza, generi, profondità
+    rel: 1, genre: .3, deep: .9,   // pesi di vicinanza, generi, profondità
     below: 1,                       // quanto scendere sotto la tua popolarità media (log10 dei fan): il sito cerca la nicchia
     step: .35,                      // e quanto ancora a ogni passo verso destra
+    ceil: 4.5,                      // e comunque non sopra i ~30.000 fan: da un disco famoso si scende alla nicchia
     dislike: .8,
     path: .45, fade: .7,            // contesto: chi ti ha portato lì, e quanto sbiadisce a ogni passo
     starts: .15, rest: .1,          // le altre partenze, e tutti gli altri rami insieme
@@ -387,24 +388,31 @@ const Engine = (() => {
   function grade(raw) {
     const m = raw.match(/\{\{\s*(?:rating|stars?)\s*\|\s*([\d.]+)\s*\|\s*(\d+)/i) || plain(raw).match(/([\d.]+)\s*\/\s*(\d+)/);
     if (m && +m[2] && +m[1] <= +m[2]) return { text: `${m[1]}/${m[2]}`, pct: m[1] / m[2] * 100 };
-    const letter = plain(raw).match(/^[A-F][+\-–−]?$/);
-    return letter ? { text: letter[0] } : null;
+    // voti a lettera in centesimi: A+ 100, A 95, A− 90, B+ 85 … F 20
+    const letter = plain(raw).match(/^([A-F])([+\-–−]?)$/);
+    if (!letter) return null;
+    const base = { A: 95, B: 80, C: 65, D: 50, E: 35, F: 20 }[letter[1]], sign = letter[2] === '+' ? 5 : letter[2] ? -5 : 0;
+    return { text: letter[0], pct: letter[1] === 'F' ? 20 : base + sign };
   }
   function readPage(wt) {
     const text = wt.replace(/<!--[\s\S]*?-->/g, '').replace(/<ref[^>]*\/>/gi, '').replace(/<ref[\s\S]*?<\/ref>/gi, '');
-    const box = template(text, /\{\{\s*infobox album/i) || {}, rate = template(text, /\{\{\s*(?:album|music) (?:ratings|reviews)/i) || {}, reviews = [];
-    for (let i = 1; i < 25; i++) {
-      const g = rate[`rev${i}`] && grade(rate[`rev${i}score`] || '');
-      if (g) reviews.push({ by: plain(rate[`rev${i}`]), ...g });
+    const box = template(text, /\{\{\s*infobox album/i) || {}, reviews = [];
+    // tutti i riquadri di voti (spesso uno all'uscita e uno retrospettivo); un outlet conta una volta
+    const boxes = [], RATE = /\{\{\s*(?:album|music) (?:ratings|reviews)/i;
+    for (let rest = text, m; (m = RATE.exec(rest)); rest = rest.slice(m.index + m[0].length)) boxes.push(template(rest, RATE));
+    for (const rate of boxes) for (let i = 1; i < 25; i++) {
+      const g = rate[`rev${i}`] && grade(rate[`rev${i}score`] || ''), by = g && plain(rate[`rev${i}`]);
+      if (g && !reviews.some(r => norm(r.by) === norm(by))) reviews.push({ by, ...g });
     }
-    const mc = grade(rate.mc || ''), nums = reviews.filter(r => r.pct != null);
+    const mc = boxes.map(r => grade(r.mc || '')).find(Boolean), nums = reviews.filter(r => r.pct != null);
     const score = nums.length ? { value: Math.round(nums.reduce((a, r) => a + r.pct, 0) / nums.length), of: nums.length }
       : mc ? { value: Math.round(mc.pct), of: 0 } : null;
     const links = (box.genre || '').match(/\[\[[^\]]+\]\]/g) || [];
     return { box, score, reviews: reviews.map(({ by, text }) => ({ by, text })), genres: [...new Set(links.map(l => genreName(plain(l))))].filter(g => g.length < 32),
       year: (plain(box.released) + (box.released || '')).match(/\b(?:19|20)\d\d\b/)?.[0] };
   }
-  const pack = d => ({ score: d.score, reviews: d.reviews, wikiGenres: d.genres.slice(0, 6), wikiYear: d.year });
+  // da Wikipedia solo voti e anno: i generi degli album vengono da MusicBrainz, Wikidata e Deezer
+  const pack = d => ({ score: d.score, reviews: d.reviews, wikiYear: d.year });
   // tanti album in poche richieste: prima solo le descrizioni ("1996 studio album by Swans"), poi il testo
   async function criticise(list) {
     const todo = [], want = new Map();
@@ -458,7 +466,7 @@ const Engine = (() => {
         if (d.box.artist) for (const [x, t] of page) if (t === p.title) { Object.assign(x, pack(d)); x.read = true; }
       }
     });
-    for (const x of todo) keep('w' + x.alb, x.read || x.kind ? { score: x.score, reviews: x.reviews, wikiGenres: x.wikiGenres, wikiYear: x.wikiYear, kind: x.kind, weight: x.weight, read: x.read } : null);
+    for (const x of todo) keep('w' + x.alb, x.read || x.kind ? { score: x.score, reviews: x.reviews, wikiYear: x.wikiYear, kind: x.kind, weight: x.weight, read: x.read } : null);
   }
   // una voce lunga su Wikipedia è il segno di un disco che conta
   const worth = (x, top) => Math.log((x.fans || 0) + 2) / top + (x.kind === 'si' ? .2 + .28 * Math.min(1.6, Math.log(1 + (x.weight || 0) / 4)) : 0) + (x.score && x.score.of !== 1 ? .5 * (x.score.value - 72) / 28 : 0);
@@ -467,8 +475,7 @@ const Engine = (() => {
     const top = Math.log(Math.max(...list.map(x => x.fans), 1) + 2);
     for (const x of list.filter(x => x.kind !== 'no').sort((a, b) => worth(b, top) - worth(a, top))) {
       // omonimi: i generi del disco devono c'entrare qualcosa con l'artista o con i suoi vicini
-      if (x.wikiGenres?.length && !facts.get(x.dz)?.sure && !taste.fits(x.wikiGenres, x.dz)) continue;
-      if (x.kind === 'si' && x.wikiGenres?.length) return x;   // Wikipedia ha già detto di chi è e che cos'è
+      if (x.kind === 'si' && x.read) return x;   // Wikipedia ha già detto di chi è e che cos'è
       let v = held('d' + x.alb);
       if (!v) { const d = await deezer('album/' + x.alb); v = [d.artist.id, (d.contributors || []).map(c => c.id), d.nb_tracks, (d.genres?.data || []).map(g => g.name), d.duration]; keep('d' + x.alb, v); }
       const [who, all, tracks, genres, long] = v;
@@ -607,6 +614,7 @@ const Engine = (() => {
     // radici e contesto insieme, ognuno col suo peso
     const anchors = [...roots.map((r, i) => ({ ids: [r], w: 1, near: near[i] })), ...ctx.map((c, i) => ({ ...c, near: side[i] }))], alone = anchors.filter(a => !a.crowd);
     const aim = alone.reduce((s, a) => s + a.w * fame(a.ids[0]), 0) / alone.reduce((s, a) => s + a.w, 0) - P.below;
+    const goal = Math.min(aim, P.ceil);
     // di un gruppo contano i tre che somigliano di più: un albero vario non deve annacquarsi
     const alike = (ids, id) => { const v = ids.filter(x => taste.own.has(x)).map(x => taste.like(x, id)).sort((a, b) => b - a).slice(0, 3); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
     // somiglianza di genere con le radici più vicine; chi non ha generi noti resta neutro
@@ -624,8 +632,8 @@ const Engine = (() => {
     };
     // quanto la fama di un artista è giusta a una certa distanza da te
     const deep = (id, depth) => {
-      const d = fame(id) - (aim - P.step * (depth - 1));
-      return 1 - P.deep + P.deep * Math.max(.08, Math.exp(-d * d / (2 * (d > 0 ? .7 : 1.1) ** 2)));
+      const d = fame(id) - (goal - P.step * (depth - 1));
+      return 1 - P.deep + P.deep * Math.max(.02, Math.exp(-d * d / (2 * (d > 0 ? .6 : 1.1) ** 2)));
     };
     return { links, near, taste, prize, deep, known: alone.map(a => [a.ids[0], a.near]) };
   }
@@ -670,17 +678,16 @@ const Engine = (() => {
   // la nota dice perché è lì, e solo cose vere
   function why(c, { known, taste }, upAlbum) {
     const up = people.get(c.up).name, his = heard(c.up, upAlbum, { taste });
-    const common = heard(c.dz, c.wikiGenres, { taste }).filter(g => his.includes(g)).sort((a, b) => taste.rare(b) - taste.rare(a)).slice(0, 2);
+    const common = heard(c.dz, [], { taste }).filter(g => his.includes(g)).sort((a, b) => taste.rare(b) - taste.rare(a)).slice(0, 2);
     // si dice solo quando unisce due gusti lontani: tra artisti già vicini è ovvio
     const mine = known.find(k => k[0] === c.root)?.[1];
     const apart = (id, near) => (near.get(c.root) || 0) < .3 && (mine?.get(id) || 0) < .3;
     const from = known.filter(([id, near]) => id !== c.root && id !== c.up && near.get(c.dz) > .3 && apart(id, near)).map(k => people.get(k[0]).name).slice(0, 2);
     return (common.length ? `Like ${up}: ${list(common.map(x => x.toLowerCase()))}.` : `Close to ${up.replace(/\.$/, '')}.`) + (from.length ? ` You also get here from ${list(from)}.` : '');
   }
-  const outfit = (found, j) => found.map(c => dress(c, j, found.find(x => x.dz === c.up)?.wikiGenres));
+  const outfit = (found, j) => found.map(c => dress(c, j));
   function dress(c, j, upAlbum) {
-    const f = { genres: j.taste.of(c.dz), since: facts.get(c.dz)?.since || 0 }, up = j.taste.of(c.up), own = c.wikiGenres?.length ? c.wikiGenres
-      : f.genres.length ? [...f.genres].sort((a, b) => (up.includes(b) ? 5 : 0) + j.taste.rare(b) - (up.includes(a) ? 5 : 0) - j.taste.rare(a)).slice(0, 5) : c.broad || [];
+    const f = { genres: j.taste.of(c.dz), since: facts.get(c.dz)?.since || 0 }, up = j.taste.of(c.up), own = f.genres.length ? [...f.genres].sort((a, b) => (up.includes(b) ? 5 : 0) + j.taste.rare(b) - (up.includes(a) ? 5 : 0) - j.taste.rare(a)).slice(0, 5) : c.broad || [];
     // le date di Deezer sono spesso ristampe: valgono solo per chi ha cominciato da poco
     const year = c.wikiYear || (f.since >= 2005 && c.date ? c.date.slice(0, 4) : '');
     const n = { id: 'ar-' + c.dz, alb: c.alb, dz: c.dz, artist: people.get(c.dz).name, title: tidy(c.title), cover: c.cover, year, genres: own, score: c.score || null, reviews: c.reviews || [], read: !!c.read, up: c.up };
@@ -724,12 +731,12 @@ const Engine = (() => {
     for (const s of seeds) if (s.dz) {
       meet(s.dz, s.main || s.artist);
       // conta il disco che hai scelto, non tutta la carriera dell'artista
-      if (s.genres?.length && s.read) own.set(s.dz, [...new Set([...(own.get(s.dz) || []), ...s.genres])]);
+      if (s.genres?.length) own.set(s.dz, [...new Set([...(own.get(s.dz) || []), ...s.genres])]);
     }
     const ctx = context(seeds, starts, rest, no), near = ctx.filter(c => !c.crowd).flatMap(c => c.ids), far = ctx.filter(c => c.crowd).flatMap(c => c.ids);
     for (const n of [...seeds.flatMap(s => s.from || []), ...starts, ...rest]) if (n.dz) {
       meet(n.dz, n.main || n.artist);
-      if (n.read && n.genres?.length && !own.has(n.dz) && !roots.includes(n.dz)) own.set(n.dz, n.genres);
+      if (n.genres?.length && !own.has(n.dz) && !roots.includes(n.dz)) own.set(n.dz, n.genres);
     }
     size ||= Math.min(70, 30 + 8 * roots.length);
     // prima di tutto, che cosa sono davvero i dischi di partenza
@@ -738,7 +745,7 @@ const Engine = (() => {
     for (const [s, p] of profs) {
       if (p.other) solo.add(s.dz);
       // i generi del disco, quando Wikipedia non li ha
-      const mine = s.read && s.genres?.length ? s.genres : p.genres?.length ? p.genres : p.broad || [];
+      const mine = s.genres?.length ? s.genres : p.genres?.length ? p.genres : p.broad || [];
       if (mine.length && !own.has(s.dz)) own.set(s.dz, mine);
     }
     live();
@@ -749,13 +756,17 @@ const Engine = (() => {
       pool([...roots, ...near], 6, fansOf),
     ]);
     // si apre la mappa dove portano cammino e generi insieme, a due riprese
-    for (const n of [Math.min(26, 12 + 4 * roots.length), Math.min(18, 10 + 3 * roots.length)]) {
+    // a tre riprese, e ogni volta più in basso: si aprono i vicini che somigliano e sono meno noti,
+    // così anche da un disco famoso si arriva alla nicchia
+    const rounds = [Math.min(26, 12 + 4 * roots.length), Math.min(22, 10 + 3 * roots.length), Math.min(18, 8 + 3 * roots.length)];
+    for (const [i, n] of rounds.entries()) {
       say?.('artisti', g.links().size);
       await learn([...g.links().keys()]).catch(() => {});
-    live();
+      live();
       const j = judge(g, roots, no, own, ctx);
-      const next = [...j.links.keys()].filter(id => !g.opened.has(id)).map(id => [id, j.prize(id)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
-      await pool(next, 8, id => g.open(id, roots.length < 3 && j.near.some(m => m.get(id) > .5)));
+      const next = [...j.links.keys()].filter(id => !g.opened.has(id)).map(id => [id, j.prize(id) * j.deep(id, 2 + i)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
+      // la radio di un artista porta a nomi più piccoli dei suoi "simili"
+      await pool(next, 8, id => g.open(id, roots.length < 3 && (i > 0 || j.near.some(m => m.get(id) > .5))));
     }
     // stesso genere ma pubblico tutto diverso: chi arriva dalla scena deve avere anche una strada fra gli ascoltatori
     for (const [r, id, w] of scenes) g.add(r, id, w * (g.heard(r, id, scenes) - 1));
@@ -785,7 +796,7 @@ const Engine = (() => {
     const [p] = await Promise.all([profile(s).catch(() => ({})), criticise([s]).catch(() => {}), learn([s.dz]).catch(() => {})]);
     // i generi del disco prima di quelli dell'artista; quelli dell'artista solo se è proprio lui
     const f = !p.other && facts.get(s.dz) || { genres: [], since: 0 };
-    const genres = s.wikiGenres?.length ? s.wikiGenres : p.genres?.length ? p.genres.slice(0, 5) : f.genres.length ? f.genres.slice(0, 5) : p.broad || [];
+    const genres = p.genres?.length ? p.genres.slice(0, 5) : f.genres.length ? f.genres.slice(0, 5) : p.broad || [];
     return { id: 'al-' + s.alb, alb: s.alb, dz: s.dz, artist: s.artist, title: s.title, cover: s.cover, year: s.wikiYear || (f.since >= 2005 && s.date ? s.date.slice(0, 4) : ''), genres, score: s.score || null, reviews: s.reviews || [], users: p.rating || undefined, read: !!s.read, note: '' };
   }
 

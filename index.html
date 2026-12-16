@@ -264,7 +264,7 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   <button id="discoMore" class="more"></button>
   <h2 id="kinTitle">same genres</h2>
   <div id="kin" class="wall"></div>
-  <p id="src">Connections, discographies, tracks and covers: Deezer. Critics' scores and descriptions: Wikipedia. Genres: MusicBrainz, Wikidata and Wikipedia. User ratings: MusicBrainz.</p>
+  <p id="src">Connections, discographies, tracks and covers: Deezer. Critics' scores and descriptions: Wikipedia. Genres: MusicBrainz, Wikidata and Deezer. User ratings: MusicBrainz.</p>
 </aside>
 
 <script>
@@ -360,7 +360,7 @@ async function enrich(n) {
     const d = readPage(p.revisions?.[0]?.slots?.main?.content || '');
     const name = norm(p.title.replace(/\s*\(.*$/, '')), t = norm(title);
     if (!d.box.artist || !(name === t || (Math.min(name.length, t.length) > 7 && (name.startsWith(t) || t.startsWith(name)))) || !norm(plain(d.box.artist) + d.box.artist).includes(norm(main(n)))) continue;
-    Object.assign(out, { score: d.score, reviews: d.reviews, wikiGenres: d.genres, wikiYear: d.year });
+    Object.assign(out, { score: d.score, reviews: d.reviews, wikiYear: d.year });
     out.extract = (p.extract || '').trim();
     break;
   }
@@ -1007,7 +1007,6 @@ async function load(n) {
       const w = await enrich(n);
       n.ext = w.extract || '';
       if (!n.score && w.score) Object.assign(n, { score: w.score, reviews: w.reviews });
-      if (w.wikiGenres?.length && !n.read) n.genres = w.wikiGenres.slice(0, 6);
       n.year ||= w.wikiYear || '';
     } catch {}
     delete n.extBusy;

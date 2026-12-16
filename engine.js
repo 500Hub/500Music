@@ -1,4 +1,4 @@
-/* Il motore di radici: da un album di partenza a un albero di album da scoprire.
+/* Il motore di 500Music: da un album di partenza a un albero di album da scoprire.
 
    1. Vicini      per ogni artista: i collegati di Deezer e gli artisti della sua radio.
    2. Scena       chi, su Wikidata, ha i generi di quel disco: prima stesso paese e stessi anni.
@@ -37,7 +37,7 @@ const Engine = (() => {
   }
 
   /* ---------- rete: una coda sola, sotto il limite di Deezer (50 ogni 5 secondi) ---------- */
-  const KEY = 'radici-grafo-3', WEEKS = 3 * 7 * 864e5;
+  const KEY = '500music-grafo-3', WEEKS = 3 * 7 * 864e5;
   let store = {};
   try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   let saving = 0;

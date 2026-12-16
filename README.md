@@ -4,7 +4,7 @@ Pick an album to start from and a tree of connected records grows from it. Dig f
 
 Albums are kept in collections: each collection has its own starting albums and its own tree. The collection name in the top bar opens them all, so you can switch, rename, delete or start a new one from its first album.
 
-**Open the site: https://d6niel.github.io/500Music/**
+**Open the site: https://500hub.github.io/500Music/**
 
 A static page with no server and no build step. It runs entirely in the visitor's browser.
 

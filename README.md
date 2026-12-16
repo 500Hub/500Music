@@ -1,6 +1,6 @@
 # 500Music
 
-Add an album you love and a tree of connected records grows from it.
+Pick an album to start from and a tree of connected records grows from it. Dig from any record in the tree to start again from there, with everything you went through as context.
 
 **Open the site: https://d6niel.github.io/500Music/**
 

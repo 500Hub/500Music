@@ -1,14 +1,16 @@
-/* Il motore di radici: dagli album che ami a un albero di album da scoprire.
+/* Il motore di radici: da un album di partenza a un albero di album da scoprire.
 
    1. Vicini      per ogni artista: i collegati di Deezer e gli artisti della sua radio.
    2. Scena       chi, su Wikidata, ha i generi di quel disco: prima stesso paese e stessi anni.
-   3. Cammino     una passeggiata casuale con ritorno parte da ogni album amato. Chi viene
-                  raggiunto da più strade, e da più album tuoi, sale. Chi è vicino a tutti scende.
+   3. Cammino     una passeggiata casuale con ritorno parte da ogni album di partenza. Chi viene
+                  raggiunto da più strade, e da più partenze, sale. Chi è vicino a tutti scende.
    4. Generi      quelli di Wikidata, pesati per rarità: avere in comune "dark ambient" conta
                   più che avere in comune "rock".
-   5. Profondità  si punta un po' sotto la popolarità di ciò che ami già.
+   5. Profondità  si punta un po' sotto la popolarità di ciò da cui parti.
    6. Album       il più seguito dell'artista, corretto dal voto della critica.
    7. Albero      ogni disco si attacca a chi lo spiega meglio, sempre con un legame vero.
+   8. Contesto    chi riparte da un disco in fondo a un ramo si porta dietro tutto l'albero: quel
+                  disco pesa di più, poi la strada fatta per arrivarci, poi il resto.
 
    Tutto gira nel browser di chi visita: nessun server, nessuna chiave. */
 const Engine = (() => {
@@ -20,6 +22,8 @@ const Engine = (() => {
     below: .45,                     // quanto scendere sotto la tua popolarità media (log10 dei fan)
     step: .3,                       // e quanto ancora a ogni passo verso destra
     dislike: .8,
+    path: .45, fade: .7,            // contesto: chi ti ha portato lì, e quanto sbiadisce a ogni passo
+    starts: .15, rest: .1,          // le altre partenze, e tutti gli altri rami insieme
   };
 
   /* ---------- testo ---------- */
@@ -198,10 +202,11 @@ const Engine = (() => {
     return new Map(ids.map((id, i) => [id, p[i]]));
   }
   // vicinanza a ogni radice, da 0 a 1, tolto il vantaggio di chi è vicino a tutti
-  function closeness(links, roots) {
-    const all = walk(links, [...links.keys()].map(id => [id, 1 / links.size])), mine = new Set(roots);
+  // una partenza può essere anche un gruppo di artisti; chi è in "mine" non fa da metro per gli altri
+  function closeness(links, roots, mine = new Set(roots.flat())) {
+    const all = walk(links, [...links.keys()].map(id => [id, 1 / links.size]));
     return roots.map(r => {
-      const p = walk(links, [[r, 1]]), out = new Map();
+      const p = walk(links, [r].flat().map(id => [id, 1])), out = new Map();
       let top = 0;
       for (const [id, v] of p) { const x = v / all.get(id) ** P.hub; out.set(id, x); if (!mine.has(id)) top = Math.max(top, x); }
       for (const [id, x] of out) out.set(id, Math.min(1, x / (top || 1)));
@@ -472,9 +477,21 @@ const Engine = (() => {
   /* ---------- 6. albero ---------- */
   const JUNK = /^(various artists?|soundtrack|cast|karaoke|the karaoke|artisti vari|multi.?interpr)/i;
   const fame = id => Math.log10((people.get(id)?.fans ?? 800) + 10);
-  let last = null;     // il grafo dell'ultima crescita, per scavare ancora
 
-  function judge(g, roots, no, own) {
+  // il contesto: gruppi di artisti col loro peso. La strada fatta, le altre partenze, il resto dell'albero
+  function context(seeds, starts, rest, no) {
+    const seen = new Set([...seeds.map(s => s.dz), ...no]), out = [], path = new Map();
+    const fresh = list => [...new Set(list.map(n => n.dz))].filter(id => id && !seen.has(id));
+    for (const s of seeds) (s.from || []).forEach((n, i) => path.set(n.dz, Math.max(path.get(n.dz) || 0, P.path * P.fade ** i)));
+    for (const [id, w] of path) if (id && !seen.has(id)) { seen.add(id); out.push({ ids: [id], w }); }
+    const others = fresh(starts);
+    for (const id of others) { seen.add(id); out.push({ ids: [id], w: P.starts / Math.sqrt(others.length) }); }
+    const far = fresh(rest);
+    if (far.length) out.push({ ids: far, w: P.rest, crowd: true });
+    return out;
+  }
+
+  function judge(g, roots, no, own, ctx = []) {
     const links = g.links(), taste = Taste([...links.keys()], own);
     taste.lend(links);
     // se di quel disco si conoscono i generi, i vicini dell'artista contano quanto gli somigliano
@@ -483,18 +500,23 @@ const Engine = (() => {
       links.get(r).set(c, w * k);
       links.get(c).set(r, links.get(c).get(r) * k);
     }
-    const near = closeness(links, roots), far = no.filter(id => links.has(id)), bad = far.length ? closeness(links, far) : [];
-    const aim = roots.reduce((s, r) => s + fame(r), 0) / roots.length - P.below;
+    const mine = new Set([...roots, ...ctx.flatMap(c => c.ids)]);
+    const near = closeness(links, roots, mine), side = closeness(links, ctx.map(c => c.ids), mine), far = no.filter(id => links.has(id)), bad = far.length ? closeness(links, far) : [];
+    // radici e contesto insieme, ognuno col suo peso
+    const anchors = [...roots.map((r, i) => ({ ids: [r], w: 1, near: near[i] })), ...ctx.map((c, i) => ({ ...c, near: side[i] }))], alone = anchors.filter(a => !a.crowd);
+    const aim = alone.reduce((s, a) => s + a.w * fame(a.ids[0]), 0) / alone.reduce((s, a) => s + a.w, 0) - P.below;
+    // di un gruppo contano i tre che somigliano di più: un albero vario non deve annacquarsi
+    const alike = (ids, id) => { const v = ids.filter(x => taste.own.has(x)).map(x => taste.like(x, id)).sort((a, b) => b - a).slice(0, 3); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
     // somiglianza di genere con le radici più vicine; chi non ha generi noti resta neutro
     const kin = new Map();
     for (const id of links.keys()) if (taste.own.has(id)) {
       let w = 0, s = 0;
-      roots.forEach((root, i) => { if (!taste.own.has(root)) return; const k = (near[i].get(id) || 0) ** 2 + 1e-9; w += k; s += k * taste.like(root, id); });
+      for (const a of anchors) { const like = alike(a.ids, id); if (like == null) continue; const k = a.w * ((a.near.get(id) || 0) ** 2 + 1e-9); w += k; s += k * like; }
       if (w) kin.set(id, s / w);
     }
     const all = [...kin.values()], mid = all.reduce((a, b) => a + b, 0) / (all.length || 1), wide = Math.sqrt(all.reduce((a, b) => a + (b - mid) ** 2, 0) / (all.length || 1)) || 1;
     const prize = id => {
-      const r = Math.max(0, together(near, id) - P.dislike * together(bad, id));
+      const r = Math.max(0, together(near, id) + ctx.reduce((s, c, i) => s + c.w * (side[i].get(id) || 0), 0) - P.dislike * together(bad, id));
       const z = kin.has(id) ? Math.max(-2, Math.min(2, (kin.get(id) - mid) / wide)) : 0;
       return r ** P.rel * Math.exp(P.genre * z);
     };
@@ -503,7 +525,7 @@ const Engine = (() => {
       const d = fame(id) - (aim - P.step * (depth - 1));
       return 1 - P.deep + P.deep * Math.max(.08, Math.exp(-d * d / (2 * (d > 0 ? .7 : 1.1) ** 2)));
     };
-    return { links, near, taste, prize, deep };
+    return { links, near, taste, prize, deep, known: alone.map(a => [a.ids[0], a.near]) };
   }
   function plant({ links, taste, prize, deep }, roots, pool, size) {
     const tree = new Map(), titles = new Set(), out = [], kids = new Map(), weight = new Map();
@@ -544,22 +566,23 @@ const Engine = (() => {
   const list = a => a.length < 2 ? a[0] : a.slice(0, -1).join(', ') + (' and ') + a.at(-1);
   const heard = (dz, album, j) => [...new Set([...(album || []), ...j.taste.of(dz)])];
   // la nota dice perché è lì, e solo cose vere
-  function why(c, roots, { near, taste, ...j }, upAlbum) {
-    const up = people.get(c.up).name, mine = heard(c.up, upAlbum, { taste });
-    const common = heard(c.dz, c.wikiGenres, { taste }).filter(g => mine.includes(g)).sort((a, b) => taste.rare(b) - taste.rare(a)).slice(0, 2);
+  function why(c, { known, taste }, upAlbum) {
+    const up = people.get(c.up).name, his = heard(c.up, upAlbum, { taste });
+    const common = heard(c.dz, c.wikiGenres, { taste }).filter(g => his.includes(g)).sort((a, b) => taste.rare(b) - taste.rare(a)).slice(0, 2);
     // si dice solo quando unisce due gusti lontani: tra artisti già vicini è ovvio
-    const apart = i => (near[i].get(c.root) || 0) < .3 && (near[roots.indexOf(c.root)]?.get(roots[i]) || 0) < .3;
-    const from = roots.filter((r, i) => r !== c.root && near[i].get(c.dz) > .3 && apart(i)).map(r => people.get(r).name).slice(0, 2);
+    const mine = known.find(k => k[0] === c.root)?.[1];
+    const apart = (id, near) => (near.get(c.root) || 0) < .3 && (mine?.get(id) || 0) < .3;
+    const from = known.filter(([id, near]) => id !== c.root && id !== c.up && near.get(c.dz) > .3 && apart(id, near)).map(k => people.get(k[0]).name).slice(0, 2);
     return (common.length ? `Like ${up}: ${list(common.map(x => x.toLowerCase()))}.` : `Close to ${up.replace(/\.$/, '')}.`) + (from.length ? ` You also get here from ${list(from)}.` : '');
   }
-  const outfit = (found, roots, j) => found.map(c => dress(c, roots, j, found.find(x => x.dz === c.up)?.wikiGenres));
-  function dress(c, roots, j, upAlbum) {
+  const outfit = (found, j) => found.map(c => dress(c, j, found.find(x => x.dz === c.up)?.wikiGenres));
+  function dress(c, j, upAlbum) {
     const f = { genres: j.taste.of(c.dz), since: facts.get(c.dz)?.since || 0 }, up = j.taste.of(c.up), own = c.wikiGenres?.length ? c.wikiGenres
       : f.genres.length ? [...f.genres].sort((a, b) => (up.includes(b) ? 5 : 0) + j.taste.rare(b) - (up.includes(a) ? 5 : 0) - j.taste.rare(a)).slice(0, 5) : c.broad || [];
     // le date di Deezer sono spesso ristampe: valgono solo per chi ha cominciato da poco
     const year = c.wikiYear || (f.since >= 2005 && c.date ? c.date.slice(0, 4) : '');
     const n = { id: 'ar-' + c.dz, alb: c.alb, dz: c.dz, artist: people.get(c.dz).name, title: tidy(c.title), cover: c.cover, year, genres: own, score: c.score || null, reviews: c.reviews || [], read: !!c.read, up: c.up };
-    n.note = why(c, roots, j, upAlbum);
+    n.note = why(c, j, upAlbum);
     return n;
   }
 
@@ -590,8 +613,10 @@ const Engine = (() => {
     return (await pool(shelves, 10, a => choose(a, j.taste))).filter(Boolean);
   }
 
-  /* seeds: [{ dz, artist }], no: [dz], edges: [[dz, dz]] scritti a mano */
-  async function grow(seeds, { no = [], edges = [], say, sketch, size } = {}) {
+  /* seeds: [{ dz, artist, from }], no: [dz], edges: [[dz, dz]] scritti a mano
+     from: la strada che ha portato a quel disco, dal più vicino al più lontano
+     starts, rest: le altre partenze e gli altri album già nell'albero. Danno contesto e non vengono riproposti */
+  async function grow(seeds, { no = [], edges = [], starts = [], rest = [], say, sketch, size } = {}) {
     const roots = [...new Set(seeds.map(s => s.dz).filter(Boolean))], g = Graph(edges), own = new Map(), mine = ++era, scenes = [];
     const live = () => { if (mine !== era) throw new Error('superato'); };
     for (const s of seeds) if (s.dz) {
@@ -599,18 +624,24 @@ const Engine = (() => {
       // conta il disco che hai scelto, non tutta la carriera dell'artista
       if (s.genres?.length && s.read) own.set(s.dz, [...new Set([...(own.get(s.dz) || []), ...s.genres])]);
     }
+    const ctx = context(seeds, starts, rest, no), near = ctx.filter(c => !c.crowd).flatMap(c => c.ids), far = ctx.filter(c => c.crowd).flatMap(c => c.ids);
+    for (const n of [...seeds.flatMap(s => s.from || []), ...starts, ...rest]) if (n.dz) {
+      meet(n.dz, n.main || n.artist);
+      if (n.read && n.genres?.length && !own.has(n.dz) && !roots.includes(n.dz)) own.set(n.dz, n.genres);
+    }
     size ||= Math.min(60, 20 + 9 * roots.length);
     await Promise.all([
       pool([...roots, ...no], 8, id => g.open(id, true)),
+      pool([...near, ...far.slice(0, 24)], 8, id => g.open(id, false)),
       pool(seeds.filter(s => s.dz), 3, async s => (await scene(s).catch(() => [])).forEach((id, i) => { g.add(s.dz, id, 1.1 - .04 * i); scenes.push([s.dz, id, 1.1 - .04 * i]); })),
-      pool(roots, 6, fansOf),
+      pool([...roots, ...near], 6, fansOf),
     ]);
     // si apre la mappa dove portano cammino e generi insieme, a due riprese
     for (const n of [Math.min(26, 12 + 4 * roots.length), Math.min(18, 10 + 3 * roots.length)]) {
       say?.('artisti', g.links().size);
       await learn([...g.links().keys()]).catch(() => {});
     live();
-      const j = judge(g, roots, no, own);
+      const j = judge(g, roots, no, own, ctx);
       const next = [...j.links.keys()].filter(id => !g.opened.has(id)).map(id => [id, j.prize(id)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
       await pool(next, 8, id => g.open(id, roots.length < 3 && j.near.some(m => m.get(id) > .5)));
     }
@@ -619,36 +650,15 @@ const Engine = (() => {
     say?.('artisti', g.links().size);
     await learn([...g.links().keys()]).catch(() => {});
     live();
-    const j = judge(g, roots, no, own), skip = new Set([...roots, ...no]);
+    const j = judge(g, roots, no, own, ctx), skip = new Set([...roots, ...no, ...[...starts, ...rest].map(n => n.dz)]);
     const found = await harvest(j, skip, size, (step, a, b) => {
       if (step !== 'bozza') return say?.(step, a, b);
       // prima i nomi, poi le copertine
       sketch?.(plant(j, roots, a.map(dz => ({ dz })), size).map(c => ({ id: 'ar-' + c.dz, dz: c.dz, up: c.up, artist: people.get(c.dz).name, title: people.get(c.dz).name, cover: '', year: '', genres: facts.get(c.dz)?.genres.slice(0, 5) || [], score: null, reviews: [], note: '', draft: true })));
     });
     live();
-    const nodes = outfit(plant(j, roots, found, size), roots, j);
-    last = { g, roots, no, own };
+    const nodes = outfit(plant(j, roots, found, size), j);
     return { nodes, artists: g.links().size };
-  }
-
-  // scava ancora da un album già nell'albero
-  async function dig(node, all, { roots, no = [], edges = [], size = 3 }) {
-    const g = last?.g || Graph(edges);
-    if (!last) { await pool([...new Set(all.map(n => n.dz).filter(Boolean))].slice(0, 30), 8, id => g.open(id, false)); }
-    const own = new Map([[node.dz, node.genres]].filter(x => node.read && x[1]?.length));
-    last = { g, roots, no };
-    meet(node.dz, node.artist);
-    await g.open(node.dz, true);
-    const near = closeness(g.links(), [node.dz])[0], taken = new Set([...all.map(n => n.dz), ...roots, ...no]);
-    const next = [...near].filter(([id]) => !g.opened.has(id) && !taken.has(id)).sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0]);
-    await pool(next, 5, id => g.open(id, false));
-    await fansOf(node.dz).catch(() => {});
-    await learn([...g.links().keys()]).catch(() => {});
-    const j = judge(g, [node.dz], no, own);
-    // ogni nuovo ramo parte da questo album, e scende
-    for (const id of j.links.keys()) if (!j.links.get(node.dz).has(id)) taken.add(id);
-    const found = await harvest(j, taken, 8);
-    return outfit(plant(j, [node.dz], found, size), [node.dz], j);
   }
 
   async function seed(alb) {
@@ -665,7 +675,7 @@ const Engine = (() => {
     return { id: 'al-' + s.alb, alb: s.alb, dz: s.dz, artist: s.artist, title: s.title, cover: s.cover, year: s.wikiYear || (f.since >= 2005 && s.date ? s.date.slice(0, 4) : ''), genres: s.wikiGenres?.length ? s.wikiGenres : f.genres.slice(0, 5), score: s.score || null, reviews: s.reviews || [], read: !!s.read, note: '' };
   }
 
-  return { P, JUNK, grow, dig, seed, polish, deezer: path => deezer(path, true), jsonp, wiki, norm, bare, tidy, readPage, plain, genreName, people, facts,
+  return { P, JUNK, grow, seed, polish, deezer: path => deezer(path, true), jsonp, wiki, norm, bare, tidy, readPage, plain, genreName, people, facts,
     // per le prove
     Graph, closeness, together, judge, learn, fansOf, pool, shortlist, scene, name: (id, n) => meet(id, n), forget() { store = {}; localStorage.removeItem(KEY); } };
 })();

@@ -116,7 +116,7 @@ a { color:inherit; text-underline-offset:3px; }
 .in > * { animation:in .34s cubic-bezier(.2,.6,.2,1) both; animation-delay:calc(var(--i, 0) * 16ms); }
 @keyframes in { from { opacity:0; transform:translateY(-7px); } }
 
-/* i tuoi album */
+/* gli album di partenza */
 #mine > div { padding:40px 40px 0; }
 #new { width:100%; font:40px/1.1 var(--serif); letter-spacing:-.015em; background:none; border:0; border-radius:0; color:var(--ink); padding:0; outline:0; }
 #new::placeholder { color:#8d98a8; opacity:1; }
@@ -192,6 +192,7 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   #shelf button { width:132px; }
   #add { width:44px; }
   .empty #mine > div { padding:0 18px; }
+  .empty #new { font-size:clamp(30px, 10vw, 60px); }
   #cols { display:block; width:auto; margin:0; padding:22px 18px 50px; }
   #cols > div + div { margin-top:30px; }
   #menu #cats .pick { font-size:34px; }
@@ -217,12 +218,12 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   <input id="q" type="search" placeholder="search" aria-label="Search the tree" autocomplete="off" spellcheck="false">
   <span id="hits" role="status"></span>
   <button id="out" hidden>find it elsewhere</button>
-  <button id="add" aria-label="Your albums" aria-expanded="false" aria-controls="mine"><i></i><i></i></button>
+  <button id="add" aria-label="Starting points" aria-expanded="false" aria-controls="mine"><i></i><i></i></button>
   <button id="open" aria-label="Filters" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
 </header>
-<div id="mine" class="fly" role="region" aria-label="Your albums" inert>
+<div id="mine" class="fly" role="region" aria-label="Starting points" inert>
   <div>
-    <input id="new" type="search" placeholder="an album you love" aria-label="Search an album to add to yours" autocomplete="off" spellcheck="false">
+    <input id="new" type="search" placeholder="an album to start from" aria-label="Search an album to start from" autocomplete="off" spellcheck="false">
     <div id="shelf" aria-live="polite"></div>
   </div>
   <button id="share">copy link</button>
@@ -265,9 +266,9 @@ const $ = id => document.getElementById(id);
 const { norm, bare } = Engine;
 const COL = 350, ROW = 126, PAD = 80, TOP = 150, PROFILE = 'radici-profilo', TREE = 'radici-albero-en';
 
-/* ---------- un profilo solo: gli album che ami e gli artisti che non vuoi ---------- */
+/* ---------- un profilo solo: gli album da cui parti e gli artisti che non vuoi ---------- */
 let seeds = [], no = [], nodes = [], sel = null, allDisco = false, linked = false;
-const TEMP = ['disco', 'tracks', 'busy', 'discoBusy', 'tracksBusy', 'extBusy'];
+const TEMP = ['disco', 'tracks', 'discoBusy', 'tracksBusy', 'extBusy'];
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v, (k, v) => TEMP.includes(k) ? undefined : v)); } catch {} };
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const stamp = () => seeds.map(s => s.alb).join() + '/' + no.map(x => x.dz).join();
@@ -303,7 +304,7 @@ function fillArt(box, n, size) {
   i.setAttribute('aria-hidden', 'true');
   box.replaceChildren(i);
   if (n.cover) box.append(picture(n.cover));
-  if (known(n)) box.append(el('em', 'yours'));
+  if (known(n)) box.append(el('em', 'start'));
   return box;
 }
 const art = (n, size) => fillArt(el('span', '', 'art'), n, size);
@@ -367,7 +368,7 @@ function fitsRest(n) {
   const words = F.q.split(/\s+/).map(norm).filter(Boolean);
   const hay = [n.title, n.artist, n.year, ...n.genres].map(norm);
   if (!words.every(w => hay.some(h => h.includes(w)))) return false;
-  return (!F.who || (F.who === 'mine') === !!known(n)) && (!F.dec.size || F.dec.has(n.year.slice(0, 3)))
+  return (!F.who || (F.who === 'start') === known(n)) && (!F.dec.size || F.dec.has(n.year.slice(0, 3)))
     && (!F.min || (n.score && n.score.of !== 1 && n.score.value >= F.min));
 }
 const fitsGenres = n => !F.genre.size || n.genres.some(g => F.genre.has(g));
@@ -601,22 +602,39 @@ let busy = '', turn = 0;
 const say = t => { busy = t; menus(); };
 const STEPS = { artisti: n => `${n} artists`, album: (a, b) => `${a} of ${b} albums`, voti: () => 'reading reviews' };
 // i rami del motore parlano di artisti: qui si attaccano all'album giusto
-function attach(list) {
+function attach(list, starts = seeds) {
   const out = list.map(n => ({ ...n }));
   for (const n of out) {
-    const roots = seeds.filter(s => s.dz === n.up), hit = s => s.genres.filter(g => n.genres.includes(g)).length;
+    const roots = starts.filter(s => s.dz === n.up), hit = s => s.genres.filter(g => n.genres.includes(g)).length;
     n.parent = roots.length ? roots.reduce((a, b) => hit(b) > hit(a) ? b : a).id : 'ar-' + n.up;
   }
   return out;
 }
-// legami scelti a mano, solo quelli vicini a ciò che ami
+// legami scelti a mano, solo quelli vicini a dove parti
 for (const [id, name] of Object.entries(window.LEGAMI?.nomi || {})) Engine.name(+id, name);
 const edges = window.LEGAMI?.coppie || [];
-async function regrow() {
+// ogni crescita ferma quella prima; "grown" cambia solo quando arriva in fondo
+async function growing(list, opts, set) {
   const me = ++turn;
+  say('…');
+  try {
+    const r = await Engine.grow(list, { ...opts, no: no.map(x => x.dz), edges,
+      say: (step, a, b) => { if (me === turn) say(STEPS[step](a, b)); },
+      sketch: list => { if (me === turn) set(list, true); } });
+    if (me !== turn) return;
+    set(r.nodes);
+    grown = stamp();
+    say(r.nodes.length ? '' : 'nothing new from here');
+    save();
+    const p = els.get(sel);
+    if (p && !filtering()) look(p.tx + (opts.rest ? COL / 2 : 0), p.ty);
+  } catch { if (me === turn) say('Deezer is not responding, reload in a moment'); }
+}
+// l'albero intero, da tutte le partenze
+async function regrow() {
   for (const s of seeds) s.parent = null;
   const set = list => {
-    // i rami scavati a mano restano, se il loro album è ancora lì
+    // i dischi aperti a mano restano, se il loro album è ancora lì
     const kept = nodes.filter(n => n.live && !n.draft && !list.some(x => x.dz === n.dz) && !seeds.some(s => same(s, n)) && !no.some(x => x.dz === n.dz));
     nodes = [...seeds, ...list];
     for (let more = true; more;) { more = false; for (const n of kept) if (!nodes.includes(n) && byId(n.parent)) { nodes.push(n); more = true; } }
@@ -624,50 +642,63 @@ async function regrow() {
     draw(true);
     panel();
   };
-  if (!seeds.length) { nodes = []; sel = null; busy = ''; save(); draw(true); return blank(); }
+  if (!seeds.length) { turn++; nodes = []; sel = null; busy = ''; save(); draw(true); return blank(); }
   if (!els.size) set([]);
-  say('…');
-  try {
-    const r = await Engine.grow(seeds, { no: no.map(x => x.dz), edges,
-      say: (step, a, b) => { if (me === turn) say(STEPS[step](a, b)); },
-      sketch: list => { if (me === turn && !nodes.some(n => n.parent && !n.draft)) set(attach(list)); } });
-    if (me !== turn) return;
-    set(attach(r.nodes));
-    grown = stamp();
-    say('');
-    save();
-    const p = els.get(sel);
-    if (p && !filtering()) look(p.tx, p.ty);
-  } catch { if (me === turn) say('Deezer is not responding, reload in a moment'); }
+  return growing(seeds, {}, (list, rough) => { if (!rough || !nodes.some(n => n.parent && !n.draft)) set(attach(list)); });
 }
-async function love(r) {
+// solo i rami nuovi di una partenza: il resto dell'albero resta com'è e fa da contesto
+function branch(s) {
+  return growing([s], { starts: seeds.filter(x => x !== s), rest: nodes.filter(n => n !== s && !n.draft && !known(n)), size: 15 }, list => {
+    nodes = [...nodes.filter(n => !n.draft), ...attach(list, [s])];
+    draw();
+    panel();
+  });
+}
+// la strada fatta fin qui, dal più vicino al più lontano; se si era già ripartiti, continua da lì
+function trail(n) {
+  const way = [];
+  let top = n;
+  for (let p = byId(n.parent); p; p = byId(p.parent)) { way.push(p); top = p; }
+  return [...way, ...(top.from || [])].slice(0, 6).map(p => ({ dz: p.dz, artist: main(p), genres: p.genres, read: p.read }));
+}
+function cameFrom(s) {
+  const names = [...new Set(s.from.map(p => p.artist))].filter(a => a !== main(s));
+  return !names.length ? '' : names.length === 1 ? `Found from ${names[0]}.` : `Found from ${names.at(-1)}, through ${names[0]}.`;
+}
+// un album diventa il punto di partenza: cercato per nome, o preso da un ramo con tutto il suo contesto
+async function start(r) {
   const old = nodes.find(n => same(n, r));
   if (old && known(old)) return pick(old.id);
   fly('');
-  const fresh = !old || old.draft, s = fresh ? { ...r, year: '', genres: [], reviews: [], score: null } : old;
-  Object.assign(s, { id: 'al-' + s.alb, parent: null, note: '' });
+  const fresh = !old || old.draft, whole = grown === stamp(), s = fresh ? { ...r, year: '', genres: [], reviews: [], score: null, note: '' } : old, was = s.id;
+  if (!fresh) { s.from = trail(s); s.note = cameFrom(s); }
+  Object.assign(s, { id: 'al-' + s.alb, parent: null });
   delete s.live;
   delete s.up;
-  seeds.push(s);
-  no = no.filter(x => x.dz !== s.dz);   // se lo aggiungi, hai cambiato idea
+  seeds.unshift(s);
+  no = no.filter(x => x.dz !== s.dz);   // se riparti da lui, hai cambiato idea
   if (document.body.classList.contains('empty')) { document.body.classList.remove('empty'); $('mine').inert = true; }
   nodes = [...seeds, ...nodes.filter(n => !seeds.includes(n))];
-  for (const n of nodes) if (n.parent === 'ar-' + s.dz) n.parent = s.id;
+  for (const n of nodes) if (n.parent === (was || 'ar-' + s.dz)) n.parent = s.id;
+  // stesso elemento, nome nuovo: così si vede scivolare all'inizio
+  const e = was !== s.id && els.get(was);
+  if (e) { els.delete(was); els.set(s.id, e); e.box.dataset.id = s.id; if (P.node === was) P.node = s.id; }
   save();
   pick(s.id);
   const me = ++turn;
   say('…');
   // l'album si vede subito, voti e generi arrivano dopo
-  if (fresh) {
-    const p = await Engine.polish({ ...r }).catch(() => null);
+  if (fresh || !s.genres.length) {
+    const p = await Engine.polish({ ...s }).catch(() => null);
     if (!seeds.includes(s)) return;
-    if (p) Object.assign(s, p, { score: p.score || s.score, reviews: p.reviews.length ? p.reviews : s.reviews, year: p.year || s.year, genres: p.genres.length ? p.genres : s.genres });
+    if (p) Object.assign(s, p, { note: s.note, score: p.score || s.score, reviews: p.reviews.length ? p.reviews : s.reviews, year: p.year || s.year, genres: p.genres.length ? p.genres : s.genres });
     save();
     draw();
     if (sel === s.id) panel();
     if (me !== turn) return;   // ne è arrivato un altro: ci pensa lui
   }
-  regrow();
+  // se l'albero non era completo, si ricresce tutto
+  if (fresh || !whole) regrow(); else branch(s);
 }
 function drop(n) {
   if (known(n)) seeds = seeds.filter(s => s !== n); else no.push({ dz: n.dz, artist: n.artist });
@@ -686,26 +717,9 @@ function sprout(parent, r) {
   save();
   pick(n.id);
 }
-async function dig(n) {
-  const me = turn;
-  n.busy = true;
-  acts(n);
-  const more = await Engine.dig(n, nodes, { roots: seeds.map(s => s.dz), no: no.map(x => x.dz), edges }).catch(() => []);
-  delete n.busy;
-  if (me !== turn || !nodes.includes(n)) return sel === n.id && panel();
-  const fresh = more.filter(x => !nodes.some(y => y.dz === x.dz)).map(x => ({ ...x, parent: n.id, live: true }));
-  n.dug = !fresh.length;
-  nodes.push(...fresh);
-  save();
-  draw();
-  if (sel === n.id) { panel(); const e = els.get(sel); look(e.tx + COL / 2, e.ty); }
-}
 function acts(n) {
-  const b = (t, run, off) => { const x = el('button', t); x.onclick = run; x.disabled = !!off; return x; };
-  $('acts').replaceChildren(
-    known(n) ? b('remove from yours', () => drop(n)) : b('add to yours', () => love(n)),
-    b(n.busy ? 'digging…' : n.dug ? 'nothing further down' : 'dig from here', () => dig(n), n.busy || n.dug || busy),
-    ...(known(n) ? [] : [b('not for me', () => drop(n))]));
+  const b = (t, run) => { const x = el('button', t); x.onclick = run; return x; };
+  $('acts').replaceChildren(...(known(n) ? [b('remove this start', () => drop(n))] : [b('dig from here', () => start(n)), b('not for me', () => drop(n))]));
 }
 
 /* ---------- anteprime di 30 secondi ---------- */
@@ -763,7 +777,7 @@ const family = g => FAMILIES.find(f => f[1].test(g))[0];
 const DECADE = d => d + '0s';
 
 // tre livelli: categoria, voci, e per i generi la famiglia aperta
-const CATS = [['genre', 'genres'], ['dec', 'decade'], ['min', 'score'], ['who', 'listening']];
+const CATS = [['genre', 'genres'], ['dec', 'decade'], ['min', 'score'], ['who', 'role']];
 const M = { cat: 'genre', fam: '' };
 const albumsNow = () => nodes.filter(n => !n.draft);
 const genresOf = f => [...new Set(albumsNow().flatMap(n => n.genres))].filter(g => family(g) === f).sort((a, b) => a.localeCompare(b));
@@ -789,7 +803,7 @@ function opens(b, run) {
 const VALUES = {
   dec: () => [...new Set(albumsNow().map(n => n.year.slice(0, 3)).filter(Boolean))].sort().map(d => choice(DECADE(d), () => F.dec.has(d), () => { flip(F.dec, d); filter(); })),
   min: () => ['90', '80', '70', '60'].map(v => choice(v + ' and up', () => F.min === v, () => { F.min = F.min === v ? '' : v; filter(); })),
-  who: () => [['new', 'to discover'], ['mine', 'yours']].map(([v, t]) => choice(t, () => F.who === v, () => { F.who = F.who === v ? '' : v; filter(); })),
+  who: () => [['new', 'discoveries'], ['start', 'starting points']].map(([v, t]) => choice(t, () => F.who === v, () => { F.who = F.who === v ? '' : v; filter(); })),
   genre: () => FAMILIES.map(f => f[0]).filter(f => genresOf(f).length).map(f => {
     const b = opens(choice(f, () => genresOf(f).some(g => F.genre.has(g))), () => showFamily(f));
     b.here = () => M.fam === f;
@@ -870,7 +884,7 @@ for (const [k, id] of [['open', 'menu'], ['add', 'mine']]) {
 $('veil').onclick = () => fly('');
 $('q').onfocus = () => fly('');
 
-/* ---------- i tuoi album ---------- */
+/* ---------- gli album di partenza ---------- */
 function shelf(list) {
   $('shelf').classList.add('in');
   $('shelf').replaceChildren(...list.map(([n, go], i) => {
@@ -894,7 +908,7 @@ async function ask(text) {
     return a.record_type !== 'single' && !Engine.JUNK.test(a.artist.name) && !seen.has(k) && seen.add(k);
   }).slice(0, 7);
   if (!list.length) return $('shelf').replaceChildren(el('p', r ? 'No album with that name.' : 'Deezer is not responding. Try again in a moment.'));
-  shelf(list.map(a => { const n = { alb: a.id, dz: a.artist.id, artist: a.artist.name, title: Engine.tidy(a.title), cover: a.cover_xl, type: a.record_type }; return [n, () => love(n)]; }));
+  shelf(list.map(a => { const n = { alb: a.id, dz: a.artist.id, artist: a.artist.name, title: Engine.tidy(a.title), cover: a.cover_xl, type: a.record_type }; return [n, () => start(n)]; }));
 }
 $('new').oninput = () => { clearTimeout(asking); asking = setTimeout(() => ask($('new').value.trim()), 260); };
 $('new').onkeydown = e => { if (e.key === 'Enter') $('shelf').querySelector('button')?.focus(); };
@@ -934,9 +948,9 @@ $('reset').onclick = () => { clearFilters(); filter(); };
 
 $('discoMore').onclick = () => { allDisco = true; panel(); };
 
-function look(x, y) {
+function look(x, y, now) {
   const map = $('map');
-  map.scrollTo({ left: x - map.clientWidth / 2 + 160, top: y - map.clientHeight / 2 - 28, behavior: still.matches ? 'auto' : 'smooth' });
+  map.scrollTo({ left: x - map.clientWidth / 2 + 160, top: y - map.clientHeight / 2 - 28, behavior: now || still.matches ? 'auto' : 'smooth' });
 }
 function pick(id) {
   clearTimeout(looking);
@@ -1032,6 +1046,7 @@ $('logo').onclick = e => {
   const ready = nodes.length > 0;
   nodes = [...seeds, ...nodes];
   pick(seeds[0].id);
+  look(els.get(sel).tx, els.get(sel).ty, true);   // all'apertura si è già lì
   if (!ready) regrow();
 })();
 addEventListener('hashchange', () => location.reload());

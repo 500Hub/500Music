@@ -6,5 +6,39 @@ Pick an album to start from and a tree of connected records grows from it. Dig f
 
 A static page with no server and no build step. It runs entirely in the visitor's browser.
 
-- Connections, discographies, covers and previews: Deezer
-- Scores, genres and descriptions: Wikipedia and Wikidata
+## Where the data comes from
+
+- **Deezer**: related artists, discographies, covers, track lists and 30-second previews.
+- **iTunes**: track list and previews for an album that Deezer doesn't have.
+- **Wikipedia**: album pages, critics' scores, album genres and descriptions.
+- **Wikidata**: artists' genres and the year they started.
+
+No API key is needed: every request goes straight from the browser to these public services.
+
+## What the browser keeps
+
+The site saves its state in the browser's `localStorage`, so nothing leaves your computer:
+
+- your profile (the albums you started from and the artists you took out of the tree);
+- the last tree you grew;
+- a cache of answers from Deezer and Wikipedia, kept for three weeks so the next visit is faster.
+
+A link with `#love=` followed by album ids opens the site starting from those albums, so you can share where you started.
+
+## Try it locally
+
+Download or clone the repository and open `index.html` in a browser. There is nothing to install or build.
+
+If your browser blocks something when the page is opened as a file, serve the folder instead and open http://localhost:8000:
+
+```sh
+python3 -m http.server 8000
+```
+
+A local copy keeps its own profile and tree, separate from the ones saved on the published site.
+
+## Files
+
+- `index.html`: the page, the drawing of the tree and the player.
+- `engine.js`: the engine that finds and ranks the records to suggest.
+- `legami.js`: hand-picked links between artists that the engine also uses.

@@ -41,3 +41,12 @@ A local copy keeps its own profile and tree, separate from the ones saved on the
 
 - `index.html`: the page, the drawing of the tree and the player.
 - `engine.js`: the engine that finds and ranks the records to suggest.
+- `test/`: the tests, with saved Wikipedia pages in `test/esempi/`.
+
+## Tests
+
+The parts of the engine that read Wikipedia text are tested offline against saved pages in `test/esempi/`. Needs Node 22 or later, nothing to install:
+
+    npm test
+
+They also run on GitHub on every push.

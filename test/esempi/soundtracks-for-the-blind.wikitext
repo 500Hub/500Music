@@ -1,0 +1,311 @@
+{{Short description|1996 studio album by Swans}}
+{{good article}}
+{{Use mdy dates|date=March 2015}}
+{{Infobox album
+| name         = Soundtracks for the Blind
+| type         = studio
+| longtype     = 
+| artist       = [[Swans (band)|Swans]]
+| cover        = Soundtracks for the Blind.jpg
+| alt          = A gray circle with a black outline sits on a cardstock, yellow-beige background. The upper and bottom portions of the cover are dark reddish-brown, with "SWANS" written in large black letters at the top. Below the circle, "SOUNDTRACKS FOR THE BLIND" appears in matching letters on the lighter background.
+| released     = October 29, 1996
+| recorded     = 1981–1996
+| venue        = 
+| studio       = *Coast Recorders, [[San Francisco]], California
+*B.C. Studios, [[Brooklyn]], New York
+*Plastikville, [[New York City]], New York
+*Griffin Mastering, [[Atlanta, Georgia|Atlanta]], Georgia
+| genre        = {{hlist
+|[[Post-rock]]
+|[[drone music|drone]]
+|[[experimental music|experimental]]
+|[[avant-garde music|avant-garde]]|<!--- DO NOT ADD UNSOURCED GENRES - SEE https://en.wikipedia.org/wiki/Wikipedia:WikiProject_Albums/Sources --->}}
+| length       = 141:37
+| label        = {{hlist|[[Young God Records|Young God]]|[[Atavistic Records|Atavistic]]}}
+| producer     = [[Michael Gira]], [[Jarboe]] (track 7)
+| prev_title   = [[Die Tür ist zu]]
+| prev_year    = 1996
+| next_title   = [[Swans Are Dead]]
+| next_year    = 1998
+| misc         = 
+}}
+
+'''''Soundtracks for the Blind''''' is the tenth studio album by the American [[experimental rock]] band [[Swans (band)|Swans]], released as a [[double album]] on October 29, 1996, through [[Young God Records]] and [[Atavistic Records]]. Conceived by the frontman [[Michael Gira]] as the group's final statement before their initial breakup, the album incorporates a wide range of archival material collected since 1981. Its construction drew on handheld [[cassette tape]]s, surveillance recordings, [[found sounds]], and [[Multitrack recording|multitrack sessions]], which were combined with new studio performances through digital editing and layering techniques. The resulting work has been described by Gira as an "immersive universe",<ref name="magnet" /> introducing collaborators such as [[Larry Mullins (musician)|Larry Mullins]] and [[Vudi]].
+
+The album has often been regarded as Swans's most [[Experimental music|experimental]] and [[Avant-garde music|avant-garde]] release, being variously characterized as a [[post-rock]] and [[Drone music|drone]] record, blending elements of [[Ambient music|ambient]], [[Industrial music|industrial]], [[Folk music|folk]], and [[musique concrète]]. Critics have highlighted its thematic focus on despair, oppression, aging, and human frailty, with several songs incorporating deeply personal recordings from Gira's father and [[Jarboe]]'s family. ''Soundtracks for the Blind'' received widespread acclaim upon release and in retrospective assessments, with reviewers praising its scale, intensity, and emotional depth. It has since been recognized as one of Swans's defining works, cited as a "masterpiece" by several critics. Swans disbanded following a tour in March 1997 but reformed in 2010. The reformed band undertook new compositions and tours, blending their earlier intensity with the musical styles explored in Gira's post-Swans projects, later releasing ''[[My Father Will Guide Me up a Rope to the Sky]]'' (2010). ''Soundtracks for the Blind'' was later reissued in expanded editions, including its first vinyl release in 2018, and was ranked by ''[[Paste (magazine)|Paste]]'' as the 175th greatest album of all time in 2024.
+
+== Background and recording ==
+After a brief and unsatisfactory major-label association with [[MCA Records]] for ''[[The Burning World (album)|The Burning World]]'' (1989), [[Michael Gira]] founded [[Young God Records]] in 1991,<ref name="excl">{{cite web |last=Nasrallah |first=Dimitri |date=October 24, 2010 |title=Michael Gira: From Uncompromising Swans to Ethereal Angels of Light |url=https://exclaim.ca/music/article/michael_gira-from_uncompromising_swans_to_ethereal_angels_of_light |access-date=August 22, 2025 |website=[[Exclaim!]]}}</ref> granting him full artistic control.<ref name="magnet">{{cite web |last=Amorosi |first=A.D. |date=August 16, 2016 |title=The Making of Swans' ''Soundtracks for the Blind'' |url=https://www.magnetmagazine.com/2016/08/16/magnet-classics-the-making-of-swans-soundtracks-for-the-blind/ |access-date=March 7, 2017 |website=[[Magnet (magazine)|Magnet]] }}</ref> Subsequent albums, including ''[[White Light from the Mouth of Infinity]]'' (1991) and ''[[Love of Life (album)|Love of Life]]'' (1992), emphasized long-form compositions and interludes.<ref name="excl" /><ref name="magnet" /> By the mid-1990s, Swans had moved toward extended, mood-driven pieces, culminating in ''[[The Great Annihilator]]'' (1995), which reintroduced aggressive, [[Industrial music|industrial]] textures that had characterized their early releases such as ''[[Filth (Swans album)|Filth]]'' (1983) and ''[[Greed (Swans album)|Greed]]'' (1986), while incorporating tribal rhythms.<ref name=":0">{{Cite web |last=Lariviere |first=Aaron |date=2012-11-09 |title=Swans Albums From Worst To Best |url=https://www.stereogum.com/1197001/swans-albums-from-worst-to-best/photo/ |access-date=2025-08-22 |website=[[Stereogum]] |language=en |archive-date=November 10, 2024 |archive-url=https://web.archive.org/web/20241110123719/https://www.stereogum.com/1197001/swans-albums-from-worst-to-best/photo/ |url-status=live }}</ref> In 1996, the group released the EP ''[[Die Tür ist zu]]'' exclusively in Germany, which anticipated ''Soundtracks for the Blind'' and included early versions of several tracks, among them a German-language reworking of "Helpless Child" titled "Ligeti's Breath/Hilflos Kind".<ref name="AllMusic2" />
+
+By 1995, Gira had grown exhausted from the financial and creative demands of maintaining Swans and decided to make their next release a definitive final statement.<ref name="excl" /><ref name="magnet" /> Over the years, he had amassed a large collection of recordings, ranging from handheld [[cassette tape]]s and surveillance material to [[found sounds]] and [[Multitrack recording|multitrack sessions]],<ref name="magnet" /> recorded with ten different musicians.<ref name="AllMusic" /> These included deeply personal family recordings: [[Jarboe]] drew upon surveillance tapes left behind by her father, a former [[FBI]] agent, which captured both her childhood voice and her mother's dementia, while Gira recorded conversations with his father as he was going blind, material that directly inspired the album's title.<ref name="magnet" /> The album also contains [[Spoken word|spoken-word]] recordings of [[phone sex]] operators and children singing.<ref name=":3" />
+
+{{quote box
+| quote = "I've always been interested in different sounds like that [...] I threw all those into the computer and assembled it that way. So, in some things, there's something from 1981 playing simultaneously with something from '85 playing simultaneously with something from 1996. It's cross-faded and blended and mixed so to speak in the computer, cut-up and sometimes looped and reversed."
+| source = —[[Michael Gira]] on the production of ''Soundtracks for the Blind''<ref name=":9" />
+| align = 
+| width = 40%
+| bgcolor = 
+}}
+The production of ''Soundtracks for the Blind'' relied heavily on these archival sources, some dating back to 1981.<ref name="Quinn">{{cite web |last=Quinn |first=Cole |date=2023-02-23 |title=Album review: ''Soundtracks For The Blind'' Swans, 1996 |url=https://dailyevergreen.com/153727/opinion/album-review-soundtracks-for-the-blind-swans-1996/ |access-date=2025-08-19 |website=[[The Daily Evergreen]] |archive-date=January 13, 2025 |archive-url=https://web.archive.org/web/20250113165204/https://dailyevergreen.com/153727/opinion/album-review-soundtracks-for-the-blind-swans-1996/ |url-status=live }}</ref><ref name=":9" /> Gira moved to [[Atlanta]], Georgia<ref name="magnet" /> and employed the [[Sonic Solutions]] mastering program to assemble the material,<ref name=":1">{{cite web |last=Hampton |first=Justin |date=January 22, 1997 |title=Swan Song: The End of the Swans' 15-Year Flight |url=http://swans.pair.com/PRESS/art_cityW.html |archive-url=https://web.archive.org/web/20160304083044/https://swans.pair.com/PRESS/art_cityW.html |archive-date=March 4, 2016 |access-date=September 22, 2014 |website=[[Washington City Paper]]}}</ref> combining new performances with old loops, [[field recording]]s, and fragments of earlier work.<ref name="magnet" /><ref name=":2">{{Cite web |last=Montanari |first=Dylan |date=2018-08-09 |title=Swans: ''Soundtracks for the Blind'' (Remastered) |url=https://spectrumculture.com/2018/08/08/swans-soundtracks-for-the-blind-remastered-review/ |access-date=2025-08-22 |website=Spectrum Culture |language=en-US |archive-date=August 22, 2025 |archive-url=https://web.archive.org/web/20250822011639/https://spectrumculture.com/2018/08/08/swans-soundtracks-for-the-blind-remastered-review/ |url-status=live }}</ref> Through techniques such as looping, reversing, [[Crossfade (audio engineering)|cross-fading]], and layering,<ref name=":1" /><ref name="paste">{{cite web |author=Mitchell |first=Matt |date=3 June 2024 |title=The 300 Greatest Albums of All Time |url=https://www.pastemagazine.com/music/greatest-albums/the-300-greatest-albums-of-all-time-2 |url-status=live |archive-url=https://web.archive.org/web/20240603155414/https://www.pastemagazine.com/music/greatest-albums/the-300-greatest-albums-of-all-time-2 |archive-date=3 June 2024 |access-date=22 August 2025 |website=[[Paste (magazine)|Paste]]}}</ref> he sought to create what he described as an "immersive universe" that encompassed the depth of Swans's stylistic evolution.<ref name="magnet" /> The album introduced new collaborators, including [[Larry Mullins (musician)|Larry Mullins]] on percussion and [[vibraphone]], [[Vudi]] of [[American Music Club]] on guitar, and Joe Goldring of [[Toiling Midgets]].<ref name="ondarock">{{cite web |last=Fabretti |first=Claudio |title=Swans – Liturgie dell'apocalisse |url=https://www.ondarock.it/dark/swans.htm |access-date=2025-08-19 |website=[[Ondarock]] |language=it |archive-date=November 9, 2020 |archive-url=https://web.archive.org/web/20201109181854/https://www.ondarock.it/dark/swans.htm |url-status=live }}</ref> [[Bill Rieflin]] had previously appeared on ''The Great Annihilator'' and would go on to contribute to ''Soundtracks for the Blind''.<ref name=":6">{{cite magazine |last=Wuelfing |first=Howard |date=January 6, 1997 |title=Swans Song |url=https://www.rocksbackpages.com/Library/Article/swans-song |access-date=22 August 2025 |magazine=[[Addicted to Noise]] |via=[[Rock's Backpages]] |archive-date=June 25, 2024 |archive-url=https://web.archive.org/web/20240625203957/https://www.rocksbackpages.com/Library/Article/swans-song |url-status=live }}</ref>
+
+== Musical style ==
+
+=== Overview ===
+''Soundtracks for the Blind'' is regarded by journalists as Swans's most [[Experimental music|experimental]]<ref name="Quinn" /><ref>{{cite web |last=Reyes-Kulkarni |first=Saby |date=2017-04-29 |title=Swans / Michael Gira: ''The Great Annihilator'' / ''Drainland'' |url=https://pitchfork.com/reviews/albums/23166-the-great-annihilator-drainland/ |access-date=2025-08-22 |website=[[Pitchfork (website)|Pitchfork]] |archive-date=January 20, 2025 |archive-url=https://web.archive.org/web/20250120185923/https://pitchfork.com/reviews/albums/23166-the-great-annihilator-drainland/ |url-status=live }}</ref> and [[Avant-garde music|avant-garde]] work.<ref name="Quinn" /><ref name="sput1">{{cite web |author=joshuatree |date=July 26, 2008 |title=Swans – ''Soundtracks for the Blind'' |url=https://www.sputnikmusic.com/review/26462/Swans-Soundtracks-for-the-Blind/ |access-date=March 2, 2013 |publisher=[[Sputnikmusic]]}}</ref> It resists straightforward genre classification;<ref name="Quinn" /><ref name="sput1" /><ref name=":8" /> critics characterized it as [[post-rock]]<ref name=":3">{{Cite web |last=Terich |first=Jeff |date=2013-09-26 |title=Beginner's Guide: Swans |url=https://www.treblezine.com/beginners-guide-swans/ |access-date=2025-08-23 |website=Treble |language=en-US |archive-date=August 11, 2018 |archive-url=https://web.archive.org/web/20180811213901/https://www.treblezine.com/beginners-guide-swans/ |url-status=live }}</ref><ref name="paste" /><ref name="Alternative Press" /> and [[drone music]].<ref name="paste" /> Sources also described it as a blend between post-rock,<ref name=":0" /><ref name="Quinn" /> drone,<ref name="magnet" /><ref name=":0" /><ref name="Quinn" /> [[Ambient music|ambient]],<ref name=":0" /><ref name="sput1" /><ref name="Alternative Press" /> [[Industrial music|industrial]],<ref name="magnet" /><ref name=":2" /> [[Folk music|folk]],<ref name="magnet" /><ref name=":1" /> [[techno]],<ref name=":0" /><ref name="AllMusic" /> [[gothic rock]],<ref name=":3" /> and [[musique concrète]].<ref name=":0" /><ref name=":2" /><ref name="Alternative Press" /> ''[[Stereogum]]''{{'s}} Aaron Lariviere compared its sound to that of [[Godspeed You! Black Emperor]],<ref name=":0" /> and, according to ''[[Ondarock]]'' critic Claudio Fabretti, combines avant-garde [[Electronic music|electronic]] elements reminiscent of [[Klaus Schulze]] with extended guitar passages that alternate between ambient textures and distorted [[Noise music|noise]].<ref name="ondarock" /> [[AllMusic]]'s Ned Raggett wrote that the album ranges "from raging electric music in extreme to the gentlest of acoustic strums".<ref name="AllMusic" />
+
+''Soundtracks for the Blind'' contains twenty-six tracks<ref name=":7">{{Cite magazine |last=Heimlich |first=Adam |date=December 31, 1996 |title=Swans: ''Soundtracks for the Blind'' |access-date= |magazine=[[New York Press]] |pages= |volume= |issue=}}</ref> and lasts over 141 minutes, making it the longest studio release in the Swans catalog.<ref name=":0" /> Its themes have been described as encompassing hopelessness, oppression,<ref name="sput1" /> submissiveness,<ref name="coc" /> lust, and shame, and it is considered thematically devastating, encompassing, in the words of Thom Jurek of the ''[[Metro Times]]'', the "darkness of the entire world".<ref name=":8">{{Cite magazine |last=Jurek |first=Thom |date=November 11, 1996 |title=Swans {{!}} ''Soundtracks for the Blind'' {{!}} Review |access-date= |magazine=[[Metro Times]] |pages= |volume= |issue=}}</ref> Musically, many of the songs are instrumental compositions.<ref name=":5">{{Cite magazine |last=Fine |first=Jon |date=February 1997 |title=SWANS / ''Soundtracks for the Blind'' / Atavistic |url=https://www.worldradiohistory.com/Archive-All-Music/CMJ/1997/CMJ-New-Music-1997-02.pdf |access-date=August 22, 2025 |magazine=[[CMJ]] |pages=11 |via=World Radio History |volume=42 |issue= |archive-date=July 5, 2025 |archive-url=https://web.archive.org/web/20250705172843/https://www.worldradiohistory.com/Archive-All-Music/CMJ/1997/CMJ-New-Music-1997-02.pdf |url-status=live }}</ref><ref name=":3" /> Several tracks are reworkings of earlier Swans, Gira, or Jarboe compositions, adapted into new arrangements for the album.<ref name="AllMusic" /> Writing for ''[[Audio (magazine)|Audio]]'', Kurt B. Reighler noted that the album avoided conventional [[Verse–chorus form|verse–chorus]] structures in favor of experiments with timbre and juxtaposition, citing the transition from "Her Mouth Is Filled with Honey" into "Blood Section" and the "twisted howl" of Jarboe's vocals on "Hypogirl" as notable examples.<ref name=":4">{{Cite magazine |last=Reighler |first=Kurt B. |date=February 1997 |title=''Soundtracks for the Blind'' – Swans |url=https://www.worldradiohistory.com/Archive-All-Audio/Archive-Audio/90s/Audio-1997-02.pdf |access-date=August 22, 2025 |magazine=[[Audio (magazine)|Audio]] |pages=83–84 |via=World Radio History |volume=81 |issue=2 |archive-date=May 20, 2024 |archive-url=https://web.archive.org/web/20240520003210/https://www.worldradiohistory.com/Archive-All-Audio/Archive-Audio/90s/Audio-1997-02.pdf |url-status=live }}</ref> Andrew Lewandowski of [[Chronicles of Chaos (webzine)|''Chronicles of Chaos'']] also noticed that each track differs markedly from the one preceding it.<ref name="coc">{{cite web |last=Lewandowski |first=Andrew |date=1997-02-01 |title=Swans – ''Soundtracks for the Blind'': Review |url=http://www.chroniclesofchaos.com/articles.aspx?id=2-324 |access-date=2025-08-20 |website=[[Chronicles of Chaos (webzine)|Chronicles of Chaos]] |archive-date=September 24, 2024 |archive-url=https://web.archive.org/web/20240924070253/http://www.chroniclesofchaos.com/articles.aspx?id=2-324 |url-status=live }}</ref> These non-traditional structures led to critics and Gira himself describing it less as a traditional rock album than as a "soundtrack" to imagined films.<ref name="excl" /><ref name="magnet" />
+
+=== Songs ===
+{{listen
+| filename     = Helpless Child - Soundtracks for the Blind.ogg
+| title        = "Helpless Child"
+| description  = "Helpless Child" explores [[child abuse]] from the perspective of a child, reflecting the [[gothic folk]] qualities found in the song.
+| filename2    = Volcano - Soundtracks for the Blind.ogg
+| title2       = "Volcano"
+| description2 = "Volcano", the only track produced by Jarboe, blends [[techno]] beats and fractured electronic rhythms.
+| filename3    = The Sound - Soundtracks for the Blind.ogg
+| title3       = "The Sound"
+| description3 = "The Sound" illustrates the album's use of unconventional post-rock instrumentation and experimental production techniques.
+}}
+
+"Red Velvet Corridor" opens the album as an instrumental track, described by Cole Quinn of ''[[The Daily Evergreen]]'' as a "portal that launches the listener down into the caves of purgatory".<ref name="Quinn" /> It features a slowly evolving three-note theme, strings, and vocal drones, with subtle [[Audio feedback|feedback]] and ambient tones.<ref name=":8" /> It is followed by "I Was a Prisoner in Your Skull", a [[dark ambient]] track<ref name=":1" /> with a confrontational and unsettling atmosphere.<ref name=":8" /> It is built around a recurring keyboard phrase,<ref name=":1" /> that is overwhelmed by layers of groaning voices pounding drums, and disorienting spoken-word samples,<ref name=":8" /> including a wiretapped recording of a criminal.<ref name="Quinn" /> It is cited by Raggett as a "clear forerunner" of Godspeed You! Black Emperor's "entire musical approach".<ref name="AllMusic" /> "Helpless Child" is a fifteen-minute composition exploring themes of [[child abuse]] from the perspective of the child.<ref name="Quinn" /> Gira's lyrics convey intense feelings of longing, regret, warped love, cruelty, and atrocity.<ref name=":8" /> Built on an oscillation between two chords,<ref name=":7" /> the track begins with an eerie guitar loop<ref name="Quinn" /> and develops through acoustic and electric instrumentation,<ref name=":8" /> alternating between [[gothic folk]] and rock<ref name=":1" /> before building to a climactic crescendo.<ref name="Quinn" /> "Yum-Yab Killers" is a [[punk rock]]-inspired track<ref name=":2" /> that features live instrumentation with Jarboe delivering aggressive, chant-like vocals over a drum-driven mix with layered guitars.<ref name=":8" /> It is a live version of a track from Jarboe's 1995 solo album, ''[[Sacrificial Cake]]''.<ref name="AllMusic" /> Jarboe's lyrics, such as "I said come here, dear, you know what I'll do / I'll make you my mirror of the things that I chew", are delivered with an aggressive, "spit" or "poisoned honey" quality, as said by Jurek.<ref name=":8" />
+
+"The Beautiful Days" juxtaposes a [[post-apocalyptic]] drone with a looped sample of Jarboe singing as a child singing about a beautiful day, creating an unsettling, eerie effect. It caused Quinn the "most uneasy" feeling on the album, evoking the "soundtrack to nuclear armageddon".<ref name="Quinn" /> "Volcano" is the only track produced by Jarboe, and was created from a [[tape loop]] recorded on an eight-track at a friend's home.<ref name=":9">{{cite web |title=Swans <nowiki>| M. Gira |</nowiki> Interview |url=http://younggodrecords.com/press/98-swans/1426-swans-m-gira-interview |url-status=dead |archive-url=https://archive.today/20130210125055/http://younggodrecords.com/press/98-swans/1426-swans-m-gira-interview |archive-date=February 10, 2013 |access-date=March 2, 2013 |work= |publisher=[[Young God Records]] |df=}}</ref> Utilizing a standard techno beat,<ref name="AllMusic" /><ref name=":7" /> it blends [[house-pop]] elements,<ref name=":1" /> [[sitar]], fractured electronic rhythms, and her [[falsetto]] vocals. It has been described as a feedback-layered dance track<ref name="sput1" /> with tempo shifts and experimental production techniques,<ref name="AllMusic" /><ref name=":2" /> remarked by music critic [[Anthony Fantano]] as "invent[ing] [[Grimes]]' whole career in five minutes and nineteen seconds".<ref>{{Cite AV media |url=https://www.youtube.com/watch?v=bm0lNDL_dZg|title=Swans - Soundtracks for the Blind ALBUM REVIEW|date=2024-01-11|last=Fantano|access-date=2025-09-04|via=[[YouTube]]|first=Anthony|author-link=Anthony Fantano}}</ref> "All Lined Up" incorporates heavily effected vocals over layered noise,<ref name="sput1" /> which is a reworked, "even more devastating" version of a track from Gira's solo album ''[[Drainland]]'', according to Biba Kopf of ''[[The Wire (magazine)|The Wire]]''.<ref name=":10">{{Cite magazine |last=Kopf |first=Biba |date=December 1996 |title=Swans: ''Soundtracks for the Blind'' |url=https://archive.org/details/the-wire-magazine-1996-12-cbz |access-date=August 23, 2025 |magazine=[[The Wire (magazine)|The Wire]] |pages=59–60 |via=the [[Internet Archive]] |volume= |issue=154}}</ref> "Surrogate 2" is a drone-based ambient track<ref name="Quinn" /> featuring sound loops created by Jarboe using early digital delay techniques.<ref name="magnet" /> "How They Suffer" blends field recordings of Gira's father describing his blindness due to a detached retina and Jarboe's mother suffering from dementia and discussing aging.<ref name="Quinn" /><ref name=":10" /> The track has been noted for its poignant dark-ambient qualities<ref name=":1" /> and autobiographical elements.<ref name=":10" /> "Animus" features heavily processed guitar and sample-based textures,<ref name=":9" /> drawing comparisons to the ambient electronic soundscapes of [[the Orb]].<ref name="sput1" />
+
+"Red Velvet Wound" has been described by [[Sputnikmusic]] staff critic joshuatree as a "float-y, poppy" track with a dynamic flow juxtaposed against the following track,<ref name="sput1" /> "The Sound" is a post-rock track,<ref name="sput2">{{cite web |last=Mancuso |first=Jack |date=November 8, 2012 |title=Swans – ''Soundtracks for the Blind'' |url=https://www.sputnikmusic.com/review/53167/Swans-Soundtracks-for-the-Blind/ |access-date=August 19, 2025 |publisher=[[Sputnikmusic]]}}</ref> which draws inspiration from a short story by [[Hubert Selby Jr.]] and features a narrative of a prisoner hearing approaching sounds, which Gira connected to his own mother's lifelong struggle with insanity, turning it into a tribute to her "inwardness".<ref name=":9" /> The track builds over thirteen minutes<ref name=":8" /> through incremental layering of instruments and sound effects.<ref name=":9" /> Jurek argued it incorporated elements of [[Pink Floyd]]'s "[[One of These Days (instrumental)|One of These Days]]" of ''[[Meddle]]'' (1971), reinterpreted in a "ominous, future-phobic, and frightening" manner.<ref name=":8" /> "Her Mouth Is Filled with Honey" incorporates unsettling samples<ref name=":4" /> and has been compared to horror-movie soundscapes,<ref name="Quinn" /> and "Blood Section" emphasizes churning, repetitive guitar patterns<ref name=":4" /> with [[shoegaze]] influences.<ref name=":2" /> Jarboe recounts performing "Hypogirl" under "particularly unusual circumstances", quickly driving to the studio for a commitment. The track begins with the sound of her "reacting after I shot back old whiskey belonging to my father" before recording her vocal.<ref name="magnet" /> "Minus Something" incorporates recordings of anonymous voices,<ref name=":4" /> followed by "Empathy", where the narrator curses a moment of kindness as a sign of weakness, bridging earlier Swans eras.<ref name=":10" />
+
+"I Love You This Much" features [[harsh noise]] textures<ref name="sput1" /> accompanied by subtle organ accents,<ref name=":4" /> while "YRP", a reworking of "Your Property" from ''[[Cop (album)|Cop]]'' (1984),<ref name="AllMusic2">{{cite web |last=Raggett |first=Ned |title=''Die Tür ist zu'' – Swans |url=https://www.allmusic.com/album/die-t%C3%BCr-ist-zu-mw0000078729 |access-date=September 24, 2025 |publisher=[[AllMusic]] |archive-date=May 22, 2023 |archive-url=https://web.archive.org/web/20230522061438/https://www.allmusic.com/album/die-t%C3%BCr-ist-zu-mw0000078729 |url-status=live }}</ref> presents an experimental composition built from unconventional sound sources and sparse melodic elements.<ref name="Quinn" /><ref name="coc" /> In contrast, "Fan's Lament" is characterized by joshuatree as a "choppy, [[Lo-fi music|lo-fi]] [[indie rock]]" style, and "Secret Friends" consists of ambient soundscapes.<ref name="sput1" /> "The Final Sacrifice" is an extensive track that reprises the album's theme of love as a dynamic of dominance and submission.<ref name=":10" /> The track opens with an ascending violin swell that resolves into a hypnotic bass line, around which swirling guitars, crashing [[cymbal]]s, and additional violin layers are arranged. The instrumental build recedes with the entrance of Gira, whose performance intensifies into a tormented scream before fading.<ref name="sput1" /> "Surrogate Drone" closes the album as a drone-based ambient track, reflecting the mood of earlier transitions such as "Red Velvet Corridor" and "Surrogate 2", and providing a contemplative conclusion to the record.<ref name="Quinn" /> It is considered by Raggett an "unexpected yet appropriate" ending, allowing Swans to "bow out from recording on the highest note possible".<ref name="AllMusic" />
+
+== Release ==
+''Soundtracks for the Blind'' was released as the band's tenth studio album<ref name="paste" /> on October 29, 1996, in the United States,<ref name=":5" /> under the labels Young God and [[Atavistic Records]].<ref name=":6" /> Released only as a [[compact disc]],<ref name=":7" /> it is a [[double album]] divided into two discs, Silver and Copper.<ref name="magnet" /> The album cover depicts a gray circle with a black outline set against a yellow-beige cardstock background. The upper and lower portions of the cover are dark reddish-brown, with the band's name, "SWANS", printed in large black letters at the top. The album title, "SOUNDTRACKS FOR THE BLIND", appears in black lettering on the bottom portion of the cover.<ref name="créditos" /> The album was issued in a cardboard [[digipak]]. The package included a lyric sheet inserted in an inside pocket, with a silkscreen print of a human boneyard on the reverse side. Jurek has described the visual presentation as "ambiguous", "austere", and "imposing".<ref name=":8" />
+
+Gira had proclaimed the end of Swans in 1996, stating ''Soundtracks for the Blind'' would be their last album, serving as a deliberate "[[swan song]]" for the group.<ref name="excl" /><ref name="magnet" /> In January 1997, Swans embarked on a final world tour,<ref name=":6" /> culminating in their last performance at the [[Astoria 2|LA2]] nightclub in London on March 15.<ref name=":9" /> The tour featured a mix of reconfigured ''Soundtracks for the Blind'' material, selections from earlier albums, and five previously unperformed songs. The performances were noted for their dynamic contrasts, ranging from quiet, ambient passages to intensely powerful moments.<ref name=":1" />
+
+Following the tour, Gira focused on systematically remastering and reissuing the band's back catalogue. One album, owned by another label, was initially excluded from this project. Gira planned to organize the reissues into a series of four double-CD sets.<ref name=":6" /> He later officially announced in early 1997 that Swans were finished.<ref name="Sendra">{{Cite web |last=Jurek |first=Thom |title=Swans Biography |url=https://www.allmusic.com/artist/swans-mn0000034988 |url-status=live |archive-url=https://web.archive.org/web/20250511133300/https://www.allmusic.com/artist/swans-mn0000034988 |archive-date=May 11, 2025 |access-date=August 23, 2025 |publisher=[[AllMusic]] |language=en }}</ref> In 1998, the band released the live album ''[[Swans Are Dead]]'' in Germany as a eulogy, featuring performances recorded during the period following ''Soundtracks for the Blind'' and the farewell tour.<ref name="Sendra" /><ref name="oxfanzine" /> In the intervening years, Gira directed his efforts toward new musical projects. [[The Body Lovers / The Body Haters|The Body Lovers]], launched in 1998, focused on instrumental soundscapes,<ref name=":9" /> drawing from archival Swans recordings and other source material.<ref name=":1" /> [[Angels of Light]], debuting with ''[[New Mother]]'' (1999), pursued a more acoustic and song-oriented approach, emphasizing narrative-driven compositions with minimal accompaniment.<ref name="excl" /><ref name=":9" /> Gira also released solo albums and expanded his label, supporting other artists and releasing experimental works. Jarboe pursued a solo career, frequently collaborating with former Swans members and other musicians.<ref name="Sendra" />
+
+[[File:Swans warsaw 10 12 2010 poland m kutera.jpg|thumb|Swans performing live in [[Warsaw]] in December 2010]]
+The idea of reviving Swans emerged around 2009, and the band officially reformed in early 2010, with Gira posting the phrase "SWANS ARE NOT DEAD" on his official [[Myspace]] page.<ref name="Sendra" /> He explained that the revival was motivated by new compositions that he considered intrinsically suited to Swans, describing the project as both a continuation and a reinvention rather than a reunion. The revival involved an intensive rehearsal and recording process, with sessions often lasting ten to twelve days, dedicating twelve-hour blocks to individual songs to allow them to fully develop. The first album of this era, ''[[My Father Will Guide Me up a Rope to the Sky]]'' (2010), blended the band's earlier intensity with the melodic and atmospheric sensibilities explored in Angels of Light.<ref name="excl" /> On July 20, 2018, Young God released ''Soundtracks for the Blind'' on vinyl for the first time as a limited box set containing four LPs, a poster, an insert, and a download card, followed by a standard gatefold LP edition.<ref name=":11">{{Cite web |last=Reid |first=Mike |date=May 27, 2018 |title=Swans album ''Soundtracks for the Blind'' to get served up on first-ever hot slice of vinyl, CD reissue with expected condiments |url=https://www.tinymixtapes.com/news/swans-album-soundtracks-blind-get-first-vinyl-release-expanded-cd-reissue |access-date=2025-08-23 |website=[[Tiny Mix Tapes]] |language=en |archive-date=April 25, 2025 |archive-url=https://web.archive.org/web/20250425150003/https://www.tinymixtapes.com/news/swans-album-soundtracks-blind-get-first-vinyl-release-expanded-cd-reissue |url-status=dead }}</ref> A concurrent CD reissue included the 1996 EP ''Die Tür ist zu'' as a bonus disc,<ref name=":11" /> and a triple-CD version replicated the original packaging.<ref name="oxfanzine">{{Cite web |last=Hiller |first=Joachim |date=2018 |title=Review: Swans – ''Soundtracks For The Blind'' / ''Die Tür ist zu'' |url=https://www.ox-fanzine.de/review/swans-soundtracks-for-the-blind-die-tuer-ist-zu-115213 |access-date=2025-08-19 |website=[[Ox-Fanzine]] |language=de |archive-date=November 20, 2020 |archive-url=https://web.archive.org/web/20201120031948/https://www.ox-fanzine.de/review/swans-soundtracks-for-the-blind-die-tuer-ist-zu-115213 |url-status=live }}</ref> ''Soundtracks for the Blind'' has also received remastered vinyl releases.<ref name=":2" /> Fabretti said that the remaster incorporates electronic elements reminiscent of the "insane electronics" found on the more experimental tracks of the album.<ref name="ondarock" />
+
+{{Clear}}
+
+== Critical reception ==
+{{Music ratings
+| rev1 = [[AllMusic]]
+| rev1score = {{rating|4.5|5}}<ref name="AllMusic"/>
+| rev2 = ''[[Alternative Press (magazine)|Alternative Press]]''
+| rev2score = 5/5<ref name="Alternative Press"/>
+| rev3 = ''[[Chronicles of Chaos (webzine)|Chronicles of Chaos]]''
+| rev3score = 8/10<ref name="coc"/>
+| rev4 = ''[[The Daily Evergreen]]''
+| rev4score = 9.1/10<ref name="Quinn"/>
+| rev5 = ''[[The Encyclopedia of Popular Music]]''
+| rev5score = {{rating|3|5}}<ref>{{cite book |title=[[The Encyclopedia of Popular Music]] |last=Larkin |first=Colin |author-link=Colin Larkin (writer) |publisher=[[Omnibus Press]] |edition=5th concise |year=2011 |isbn=978-0-85712-595-8}}</ref>
+| rev6 = ''[[Metro Times]]''
+| rev6score = {{rating|5|5}}<ref name=":8"/>
+| rev7 = ''[[Ondarock]]''
+| rev7score = 7.5/10<ref name="ondarock"/>
+| rev8 = ''[[Ox-Fanzine]]''
+| rev8score = {{rating|4.5|5}}<ref name="oxfanzine"/>
+| rev9 = [[Sputnikmusic]]
+| rev9score = 4.5/5 <small>(2008)</small><ref name="sput1"/>
+<br/>5/5 <small>(2012)</small><ref name="sput2"/>
+}}
+
+Many critics evaluated ''Soundtracks for the Blind'' positively and have hailed it as a "masterpiece".<ref name="excl" /><ref name="magnet" /><ref name="Alternative Press" /> From contemporary reviews, ''[[Metro Times]]''{{-'}} Thom Jurek called it Swans's "final statement" and praised it as evidence that the band was "exiting at the very top of their game". He described the album as "focused on their particular strengths" and found the work "almost unbearably beautiful", lauding its ability to balance seduction and horror, epiphany and despair, and concluded that it was "one of the most sexually charged and emotionally honest recordings" he had ever heard.<ref name=":8" /> It was received favorably in ''[[Alternative Press (magazine)|Alternative Press]]'' magazine, whose reviewer wrote that "Swans' out-and-out noise may have receded into quietude and somnolent hypnoscapes, but this monster of an album will leave ripples pulsing out for many years to come".<ref name="Alternative Press">{{cite magazine |date=February 1997 |title=Swans: ''Soundtracks for the Blind'' |magazine=[[Alternative Press (magazine)|Alternative Press]] |page=55 |issue=103}}</ref>
+
+Kurt B. Reighler of ''[[Audio (magazine)|Audio]]'' awarded the album a grade of A− for sound and B+ for performance, praising the album as an "ambitious collage" that combined found sounds, tape loops, and studio recordings into a "dense aural mélange". Reighler described the overall effect of the record as "akin to eavesdropping on dozens of psychotherapy sessions".<ref name=":4" /> Andrew Lewandowski, reviewing the album in ''[[Chronicles of Chaos (webzine)|Chronicles of Chaos]]'', called it "a two-disc, two and a half hour monster" and "the band's most diverse effort to date". He praised the album's cohesion despite the juxtaposition of live and studio tracks, but criticized Jarboe's contributions, singling out "Volcano" as "destroyed by a cheesy [[hip-hop]] beat" and noting that her other pieces felt out of place.<ref name="coc" />
+
+Retrospectively, [[AllMusic]] critic Ned Raggett called ''Soundtracks for the Blind'' "[Swans'] best album ever", praising it as a definitive encapsulation of the band's sound.<ref name="AllMusic">{{cite web |last=Raggett |first=Ned |title=''Soundtracks for the Blind'' – Swans |url=http://www.allmusic.com/album/soundtracks-for-the-blind-mw0000080044 |access-date=March 2, 2013 |publisher=[[AllMusic]] |archive-date=January 5, 2013 |archive-url=https://web.archive.org/web/20130105233702/http://www.allmusic.com/album/soundtracks-for-the-blind-mw0000080044 |url-status=live }}</ref> Raggett ranked the album at number 75 on his list of the best albums of the 1990s for ''[[Freaky Trigger]]''.<ref>{{cite web |url=http://www.netcomuk.co.uk/~tewing/ned/n75.html |title=75. Swans – ''Soundtracks For The Blind'' |last=Raggett |first=Ned |work=[[Freaky Trigger]] |date=November 1999 |access-date=February 20, 2019 |archive-url=https://web.archive.org/web/20040305065338/http://www.netcomuk.co.uk/~tewing/ned/n75.html |archive-date=March 5, 2004}}</ref> Aaron Lariviere of ''[[Stereogum]]'' ranked it as the third-best Swans album, describing it as the band's "weirdest" release. He characterized the record as "stuttering and schizophrenic, entirely engrossing, and just … more than you can wrap your head around". Praising its scope and complexity, he concluded that "there's literally nothing like it".<ref name=":0" /> ''[[The Daily Evergreen]]''{{'s}} Cole Quinn characterized the album as a "wild experience that is worth the two-hour run time". He described the record as difficult to classify beyond experimental and drone, noting its uneasy flow yet underlying sense of cohesion, concluding that it was "unlike any other record I listened to".<ref name="Quinn" /> On June 3, 2024, the album was listed 175th by the ''[[Paste (magazine)|Paste]]'' magazine on the 300 Greatest Albums of All Time list.<ref name="paste" />
+
+== Track listing ==
+{{Track listing
+| headline      = Disc 1 (Silver)
+| all_writing   = [[Michael Gira]], unless noted
+| total_length  = 72:06
+| title1        = Red Velvet Corridor
+| length1       = 3:04
+| title2        = I Was a Prisoner in Your Skull
+| length2       = 6:39
+| title3        = Helpless Child
+| length3       = 15:47
+| title4        = Live Through Me
+| length4       = 2:32
+| title5        = Yum-Yab Killers
+| writer5       = [[Jarboe]]
+| length5       = 5:07
+| title6        = The Beautiful Days
+| length6       = 7:49
+| title7        = Volcano
+| writer7       = Jarboe
+| length7       = 5:18
+| title8        = Mellothumb
+| length8       = 2:46
+| title9        = All Lined Up
+| length9       = 4:48
+| title10       = Surrogate 2
+| writer10      = Gira, Jarboe
+| length10      = 1:52
+| title11       = How They Suffer
+| length11      = 5:52
+| title12       = Animus
+| length12      = 10:41
+}}
+
+{{Track listing
+| headline      = Disc 2 (Copper)
+| title1        = Red Velvet Wound
+| writer1       = Jarboe
+| length1       = 2:02
+| title2        = The Sound
+| length2       = 13:11
+| title3        = Her Mouth Is Filled with Honey
+| writer3       = Gira, Jarboe
+| length3       = 3:19
+| title4        = Blood Section
+| length4       = 2:39
+| title5        = Hypogirl
+| length5       = 2:44
+| title6        = Minus Something
+| writer6       = Gira, Jarboe
+| length6       = 4:14
+| title7        = Empathy
+| length7       = 6:45
+| title8        = I Love You This Much
+| length8       = 7:23
+| title9        = YRP
+| length9       = 7:47
+| title10       = Fan's Lament
+| length10      = 1:28
+| title11       = Secret Friends
+| writer11      = Gira, Jarboe
+| length11      = 3:08
+| title12       = The Final Sacrifice{{efn|The original 1996 CD titles the song "The Final Sac". All subsequent re-issues use the full title.}}
+| length12      = 10:27
+| title13       = YRP 2
+| length13      = 2:09
+| title14       = Surrogate Drone
+| length14      = 2:06
+| total_length  = 69:31
+}}
+
+{{Track listing
+| headline      = Vinyl version (Side one)
+| title1        = Red Velvet  Corridor
+| length1       = 3:04
+| title2        = Helpless Child
+| length2       = 15:47
+}}
+{{Track listing
+| headline      = Vinyl version (Side two)
+| title1        = I Was A Prisoner In Your Skull
+| length1       = 6:39
+| title2        = Live Through Me
+| length2       = 2:32
+| title3        = Yum-Yab Killers
+| length3       = 5:07
+| title4        = The Beautiful Days
+| length4       = 7:49
+}}
+{{Track listing
+| headline      = Vinyl version (Side three)
+| title1        = Volcano
+| length1       = 5:18
+| title2        = Mellothumb
+| length2       = 2:46
+| title3        = All Lined Up
+| length3       = 4:48
+| title4        = Surrogate 2
+| length4       = 1:52
+}}
+{{Track listing
+| headline      = Vinyl version (Side four)
+| title1        = How They Suffer
+| length1       = 5:52
+| title2        = Animus
+| length2       = 10:41
+}}
+{{Track listing
+| headline      = Vinyl version (Side five)
+| title1        = Red Velvet Wound
+| length1       = 2:02
+| title2        = The Sound
+| length2       = 13:11
+| title3        = Her Mouth Is Filled with Honey
+| length3       = 3:19
+}}
+{{Track listing
+| headline      = Vinyl version (Side six)
+| title1        = Blood Section
+| length1       = 2:39
+| title2        = Hypogirl
+| length2       = 2:44
+| title3        = Minus Something
+| length3       = 4:14
+| title4        = Empathy
+| length4       = 6:45
+}}
+{{Track listing
+| headline      = Vinyl version (Side seven)
+| title1        = I Love You This Much
+| length1       = 7:23
+| title2        = YRP
+| length2       = 7:47
+| title3        = Fan's Lament
+| length3       = 1:28
+}}
+{{Track listing
+| headline      = Vinyl version (Side eight)
+| title1        = Secret Friends
+| length1       = 3:08
+| title2        = The Final Sacrifice
+| length2       = 10:27
+| title3        = YRP 2
+| length3       = 2:09
+| title4        = Surrogate Drone
+| length4       = 2:06
+}}
+
+== Personnel ==
+Credits adapted from the album's liner notes.<ref name="créditos">{{Cite AV media notes |title=Soundtracks for the Blind |year= |last1=[[Swans (band)|Swans]] |id=YG01 |publisher=[[Young God Records]] |type=CD liner notes |date=October 29, 1996}}</ref>
+;Swans
+* [[Michael Gira]] – vocals, guitar, samples, sounds, loops, producer (all tracks except "Volcano")
+* [[Jarboe]] – vocals, keyboards,  sounds, loops, producer (on "Volcano")
+
+;Guest musicians
+* Joe Goldring – electric guitar, bass guitar (disc one 3, 5, 9, 12; disc two 2, 7, 9, 12, 13)
+* [[Vudi]] – electric guitar, acoustic guitar (disc one 3, 5, 9, 12; disc two 2, 7, 9, 12, 13)
+* [[Larry Mullins (musician)|Larry Mullins]] – drums, percussion, vibraphone (disc one 3, 5, 9, 12; disc two 2, 7, 9, 12, 13)
+* Cris Force – viola (on "Animus" and "YRP")
+;Additional musicians, various segments
+* [[Bill Rieflin]]
+* [[Kristof Hahn|Christoph Hahn]]
+* Clinton Steele
+* Larry Lame
+* [[Norman Westberg]]
+* [[Algis Kizys]]
+;Technical
+* Billy Anderson – recording and mixing engineer at Coast Recorders, [[San Francisco]], California
+* [[Martin Bisi]] – recording and mixing engineer at B.C. Studios, [[Brooklyn]], New York
+* Larry Lame – recording and mixing engineer at Plastikville, [[New York City]], New York
+* Chris Griffin – recording and mixing engineer at Griffin Mastering, Atlanta, Georgia
+* Andy Ray – live engineer on "Yum-Yab Killers", "I Love You This Much" (segment), "The Final Sacrifice" and "YRP 2"
+
+==Notes==
+{{notelist}}
+
+== References ==
+{{Reflist}}
+
+== External links ==
+* {{Discogs master|8895}}
+
+{{Swans (band)}}
+
+{{Authority control}}
+
+[[Category:1996 albums]]
+[[Category:Atavistic Records albums]]
+[[Category:Swans (band) albums]]
+[[Category:Albums produced by Michael Gira]]
+[[Category:Albums produced by Jarboe]]
+[[Category:Albums produced by Billy Anderson (producer)]]

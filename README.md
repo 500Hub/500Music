@@ -8,3 +8,11 @@ A static page with no server and no build step. It runs entirely in the visitor'
 
 - Connections, discographies, covers and previews: Deezer
 - Scores, genres and descriptions: Wikipedia and Wikidata
+
+## Tests
+
+The parts of the engine that read Wikipedia text are tested offline against saved pages in `test/esempi/`. Needs Node 22 or later, nothing to install:
+
+    npm test
+
+They also run on GitHub on every push.

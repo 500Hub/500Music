@@ -156,6 +156,7 @@ a { color:inherit; text-underline-offset:3px; }
 .card > button:first-child { width:100%; }
 .mosaic { display:grid; grid-template-columns:1fr 1fr; aspect-ratio:1; background:rgb(233 237 243 / .06); margin-bottom:11px; transition:transform .45s cubic-bezier(.2,.7,.2,1); }
 .mosaic[data-n="1"] { grid-template-columns:1fr; }
+.mosaic[data-n="2"] .art + .art { grid-area:2/2; }   /* due copertine: in diagonale */
 .mosaic em { display:none; }
 .card > button:first-child:hover .mosaic { transform:translateY(-5px); }
 .card.here .mosaic { outline:1px solid var(--ink); outline-offset:6px; }

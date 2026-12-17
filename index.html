@@ -47,6 +47,8 @@ a { color:inherit; text-underline-offset:3px; }
 #tree svg { position:absolute; inset:0; overflow:visible; pointer-events:none; }
 #tree path { fill:none; stroke:var(--line); stroke-width:.8; transition:opacity .35s; }
 #tree path.trace { stroke:var(--ink); stroke-width:1.5; opacity:0; }
+#tree path.hit { stroke:transparent; stroke-width:26; pointer-events:none; }
+.node .kids { display:none; }
 #tree path.trace.on { opacity:1; }
 /* al passaggio la linea si disegna da te fino all'album */
 #tree path.trace.lit { opacity:1; stroke-dasharray:1; animation:trace .34s cubic-bezier(.4,0,.3,1) both; }
@@ -331,6 +333,8 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   #hits { overflow:hidden; text-overflow:ellipsis; max-width:30vw; }
   /* l'albero a elenco: i figli sotto il genitore, un po' rientrati */
   .node { width:252px; }
+  #tree path.hit { pointer-events:stroke; cursor:pointer; }
+  .node .kids { display:block; position:absolute; left:9px; top:calc(50% + 66px); padding:4px 6px; background:var(--ice); font-family:var(--wide); font-stretch:125%; font-size:11px; color:var(--soft); }
   .node b { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.05; }
   .node small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 }
@@ -603,6 +607,17 @@ function flipLane(kind) {
   draw();   // chi esce svanisce, il resto scivola al suo posto
   panel();
 }
+// i rami chiusi sul telefono, come i commenti di Reddit: si tocca la linea e il ramo si chiude
+const folded = new Set(JSON.parse(localStorage.getItem('500music-rami') || '[]'));
+function fold(id) {
+  if (!folded.delete(id)) {
+    folded.add(id);
+    // l'elemento scelto stava nel ramo chiuso: la scelta passa a chi lo chiude
+    for (let p = byId(sel), i = 0; p && i < 99; p = byId(p.parent), i++) if (p.parent === id) { sel = id; panel(); break; }
+  }
+  localStorage.setItem('500music-rami', JSON.stringify([...folded]));
+  draw();
+}
 function layout() {
   const on = filtering(), under = new Map(), tops = [], pos = {}, shown = new Set(on ? nodes.filter(fits) : nodes), lanes = [];
   for (const n of shown) {
@@ -620,8 +635,13 @@ function layout() {
     deepest = Math.max(deepest, d);
     // telefono: prima il genitore, poi sotto i figli
     if (thin) {
-      pos[n.id] = { x: x0 + d * IND, y: Math.round((TOP + row++ * ROW) / 9) * 9, up };
-      for (const k of under.get(n.id) || []) if (!placed.has(k.id)) place(k, d + 1, n.id);
+      pos[n.id] = { x: x0 + d * IND, y: Math.round((TOP + row++ * ROW) / 9) * 9, up, hid: 0 };
+      const kids = (under.get(n.id) || []).filter(k => !placed.has(k.id));
+      // ramo chiuso: i discendenti non si mettono, si contano soltanto
+      if (folded.has(n.id) && kids.length) {
+        const hide = k => { placed.add(k.id); pos[n.id].hid++; for (const j of under.get(k.id) || []) if (!placed.has(j.id)) hide(j); };
+        kids.forEach(hide);
+      } else for (const k of kids) if (!placed.has(k.id)) place(k, d + 1, n.id);
       return pos[n.id].y;
     }
     const ys = (under.get(n.id) || []).filter(k => !placed.has(k.id)).map(k => place(k, d + 1, n.id));
@@ -758,10 +778,11 @@ function setAt(e) {
   if (!a) return;
   // telefono: la linea scende da sotto la copertina del genitore e piega verso il figlio
   const x1 = a.x + 296, x2 = e.x - 9, m = (x1 + x2) / 2, v = a.x + 27, d = narrow.matches
-    ? `M${v} ${a.y + 57}V${Math.max(a.y + 57, e.y - 18)}Q${v} ${e.y} ${v + 18} ${e.y}H${Math.max(v + 18, x2)}`
+    ? `M${v} ${a.y + 52}V${Math.max(a.y + 52, e.y - 18)}Q${v} ${e.y} ${v + 18} ${e.y}H${Math.max(v + 18, x2)}`
     : `M${x1} ${a.y}C${m} ${a.y} ${m} ${e.y} ${x2} ${e.y}`;
   e.base.setAttribute('d', d);
   e.trace.setAttribute('d', d);
+  e.hit.setAttribute('d', d);
 }
 let frame = 0, timer = 0;
 function settle(ms, delay, done, ease = k => 1 - (1 - k) ** 4) {
@@ -781,7 +802,7 @@ function settle(ms, delay, done, ease = k => 1 - (1 - k) ** 4) {
   })();
 }
 function leave(e, falls) {
-  const parts = [e.halo, e.base, e.trace].filter(Boolean);
+  const parts = [e.halo, e.base, e.trace, e.hit].filter(Boolean);
   e.box.inert = true;
   if (still.matches || document.hidden) { parts.forEach(x => x.remove()); return e.box.remove(); }
   const here = e.box.style.transform, late = falls ? Math.random() * 130 : 0, ms = falls ? 520 : 320;
@@ -820,10 +841,13 @@ function draw(falls = false, chosen = false) {
     let e = els.get(n.id);
     if (!e) {
       const from = !first && els.get(p.up);
-      e = { box: el('div', '', 'node'), base: document.createElementNS(NS, 'path'), trace: document.createElementNS(NS, 'path'), x: from ? from.x + 60 : p.x, y: from ? from.y : p.y };
+      e = { box: el('div', '', 'node'), base: document.createElementNS(NS, 'path'), trace: document.createElementNS(NS, 'path'), hit: document.createElementNS(NS, 'path'), x: from ? from.x + 60 : p.x, y: from ? from.y : p.y };
       e.box.dataset.id = n.id;
       e.trace.setAttribute('pathLength', 1);
-      svg.append(e.base, e.trace);
+      // la striscia invisibile larga un dito sopra la linea: toccarla chiude il ramo del genitore
+      e.hit.setAttribute('class', 'hit');
+      e.hit.addEventListener('click', ev => { ev.stopPropagation(); if (e.up) fold(e.up); });
+      svg.append(e.base, e.trace, e.hit);
       tree.append(e.box);
       els.set(n.id, e);
       if (!first && !still.matches) for (const x of [e.box, e.base]) x.animate([{ opacity: 0 }, { opacity: 0, offset: .35 }, {}], { duration: 520, delay: p.x / COL * 110, fill: 'backwards' });
@@ -837,7 +861,14 @@ function draw(falls = false, chosen = false) {
     Object.assign(e, { up: p.up, tx: p.x + ax, ty: p.y + ay });
     e.box.classList.toggle('sel', n.id === sel);
     e.halo?.classList.toggle('sel', n.id === sel);
-    if (!p.up) { e.base.removeAttribute('d'); e.trace.removeAttribute('d'); }
+    if (!p.up) for (const x of [e.base, e.trace, e.hit]) x.removeAttribute('d');
+    // ramo chiuso: sotto la copertina quanti album ci sono dentro, un tocco e si riapre
+    if (p.hid) {
+      if (!e.more) { e.more = el('button', '', 'kids'); e.more.onclick = ev => { ev.stopPropagation(); fold(n.id); }; }
+      e.more.textContent = '+' + p.hid;
+      e.more.setAttribute('aria-label', `Open the branch, ${p.hid} more`);
+      if (!e.box.contains(e.more)) e.box.append(e.more);
+    } else e.more?.remove();
   }
   const path = new Set();
   for (let id = sel; id && els.has(id); id = els.get(id).up) path.add(id);
@@ -1764,6 +1795,8 @@ function pick(id) {
   fly('');
   sel = id;
   away(false);
+  // scelto da dentro un ramo chiuso: il ramo si riapre
+  for (let p = byId(byId(id)?.parent), i = 0; p && i < 99; p = byId(p.parent), i++) if (folded.delete(p.id)) localStorage.setItem('500music-rami', JSON.stringify([...folded]));
   allDisco = false;
   if (filtering() && !fits(byId(id))) { clearFilters(); rewish(); }
   const n = byId(id);

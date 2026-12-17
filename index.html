@@ -572,7 +572,7 @@ function fill(e, n) {
   const line = n.kind === 'artist' ? 'artist' : n.kind === 'genre' ? 'genre' : [n.artist, n.year, n.score && n.score.of !== 1 && n.score.value + '/100'].filter(Boolean).join(', ');
   // i generi sotto il nome: un clic su uno e diventa la partenza della riga dei generi
   const tags = el('p', '', 'genres');
-  (n.kind === 'genre' || n.draft ? [] : (n.genres || []).slice(0, 4)).forEach((g, i) => {
+  (n.kind === 'genre' ? [] : (n.genres || []).slice(0, 4)).forEach((g, i) => {
     const t = el('span', g, 'tag');
     t.title = 'Start from this genre';
     t.onclick = ev => { ev.stopPropagation(); startGenre(g); };

@@ -1703,8 +1703,8 @@ function glide(vx, vy) {
   cam.vy = vy;
 }
 function look(x, y, now) {
-  // sul telefono l'elemento va a sinistra, un po' sopra il centro
-  const map = $('map'), to = narrow.matches ? { x: (x - left0()) * Z, y: y * Z - map.clientHeight * .4 } : { x: (x + 160) * Z - map.clientWidth / 2, y: (y - 28) * Z - map.clientHeight / 2 };
+  // sul telefono l'elemento va a sinistra, con la linea che arriva dal genitore, un po' sopra il centro
+  const map = $('map'), to = narrow.matches ? { x: (x - left0() - IND) * Z, y: y * Z - map.clientHeight * .4 } : { x: (x + 160) * Z - map.clientWidth / 2, y: (y - 28) * Z - map.clientHeight / 2 };
   if (now || still.matches) { halt(); return map.scrollTo(to.x, to.y); }
   wake();
   cam.vx = cam.vy = 0;

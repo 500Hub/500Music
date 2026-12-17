@@ -955,7 +955,7 @@ async function wave(id) {
   // le gobbe del bordo: poche onde larghe, con fasi a caso
   const bumps = [[2, .16], [3, .12], [5, .07], [7, .04]].map(([n, amp]) => ({ n, amp, at: Math.random() * 6.283, turn: (Math.random() - .5) * 2.4 }));
   // "carica e parte", in tre tempi che si vedono: il fronte esce un poco, rientra quasi fino alla copertina, poi scatta e attraversa tutto
-  const OUT = Math.min(.22, 230 / far), soft = u => u * u * (3 - 2 * u);
+  const OUT = Math.min(.14, 130 / far), soft = u => u * u * (3 - 2 * u);
   const go = t => t < .2 ? OUT * (1 - (1 - t / .2) ** 3) : t < .4 ? OUT * (1 - .82 * soft((t - .2) / .2)) : OUT * .18 + (1 - OUT * .18) * (1 - (1 - ((t - .4) / .6) ** 1.5) ** 2);
   // quando il fronte passa su un elemento della collection, il suo bordo di puntini si gonfia
   for (const e of els.values()) if (e.halo) { const b = e.halo.getBoundingClientRect(), d = Math.hypot(b.left - x0, b.top - y0) / far; let t = 0; while (t < 1 && go(t) < d) t += .01; e.kick = performance.now() + MS * t; }
@@ -970,12 +970,13 @@ async function wave(id) {
     if (t >= 1) return;
     for (let i = 0; i < TURN; i++) { const th = (i / TURN - .5) * 6.2832; let e = 1; for (const b of bumps) e += b.amp * Math.sin(b.n * th + b.at + b.turn * sec); edge[i] = R * e; }
     for (const b of bins) b.length = 0;
-    const half = THICK / 2;
+    // vicino alla copertina il fronte è sottile: si allarga mentre si allontana
+    const wide = Math.min(1, .2 + R / 650), half = THICK / 2 * wide, tail = TAIL * wide;
     for (let i = 0; i < N; i++) {
       const off = D[i] - edge[A[i]];   // davanti al fronte è positivo, dietro negativo
-      if (off > half || off < -TAIL) continue;
+      if (off > half || off < -tail) continue;
       // acceso sul fronte, una scia che si spegne dietro
-      const u = off > 0 ? 1 - off / half : 1 + off / TAIL, v = u * u * (3 - 2 * u) * (off > 0 ? 1 : .35 + .65 * u);   // sale e scende senza spigoli
+      const u = off > 0 ? 1 - off / half : 1 + off / tail, v = u * u * (3 - 2 * u) * (off > 0 ? 1 : .35 + .65 * u);   // sale e scende senza spigoli
       if (v > .03) bins[Math.min(LEVELS - 1, Math.floor(v * LEVELS))].push(i);
     }
     const fade = Math.min(1, sec * 9, (1 - t) * 4);

@@ -73,21 +73,22 @@ a { color:inherit; text-underline-offset:3px; }
 .node.sel .art { transform:scale(1.14); }
 /* gli elementi della collection hanno un alone di puntini che gira piano; chi entra adesso si accende con un'onda */
 @property --spin { syntax:'<angle>'; inherits:false; initial-value:0deg; }
-.node.mine .art { box-shadow:0 0 0 1.5px var(--ink), 0 0 26px 2px rgb(170 200 255 / .22); }
-.node.mine b { text-shadow:0 0 18px rgb(170 200 255 / .45); }
+.node.mine .art { box-shadow:0 0 0 1.5px var(--ink), 0 0 22px 1px rgb(var(--tint, 170 200 255) / .2); }
+.node.mine b { text-shadow:0 0 18px rgb(var(--tint, 170 200 255) / .4); }
 /* l'alone sta in uno strato sotto tutto: copertine, linee e testi gli passano sopra */
 .halos { position:absolute; inset:0; pointer-events:none; }
-.halo { position:absolute; left:-130px; top:-130px; width:260px; height:260px;
-  background:radial-gradient(circle, rgb(215 230 255) 0 1.5px, transparent 2px) 0 0 / 9px 9px;
-  /* tre macchie che girano a velocità diverse: il bordo ondeggia invece di restare un cerchio */
-  --m:radial-gradient(84px circle at calc(50% + 24px * cos(var(--spin))) calc(50% + 18px * sin(var(--spin))), #000 50%, transparent),
-    radial-gradient(76px circle at calc(50% + 28px * cos(var(--spin) * 2 + 130deg)) calc(50% + 22px * sin(var(--spin) + 130deg)), #000 50%, transparent),
-    radial-gradient(70px circle at calc(50% + 30px * cos(var(--spin) + 250deg)) calc(50% + 26px * sin(var(--spin) * 3 + 250deg)), #000 50%, transparent);
+/* discreto: puntini del colore della copertina che escono dai bordi a ondate, ora da un lato ora da un altro, con delle pause */
+@property --a { syntax:'<number>'; inherits:false; initial-value:0; }
+@property --b { syntax:'<number>'; inherits:false; initial-value:0; }
+.halo { position:absolute; left:-110px; top:-110px; width:220px; height:220px;
+  background:radial-gradient(circle, rgb(var(--tint, 205 222 255)) 0 1.2px, transparent 1.7px) 0 0 / 8px 8px;
+  --m:radial-gradient(58px circle at calc(50% + 56px * cos(var(--spin))) calc(50% + 56px * sin(var(--spin))), rgb(0 0 0 / var(--a)) 30%, transparent),
+    radial-gradient(50px circle at calc(50% + 58px * cos(140deg - var(--spin) * 2)) calc(50% + 58px * sin(140deg - var(--spin) * 2)), rgb(0 0 0 / var(--b)) 30%, transparent);
   -webkit-mask:var(--m); mask:var(--m);
- }
+  animation:spin 31s linear infinite, breathe-a 7s ease-in-out infinite, breathe-b 11s ease-in-out infinite, appear 1.4s ease-out backwards; transition:opacity .35s; }
 @keyframes spin { to { --spin:360deg; } }
-/* l'alone compare piano, senza rimbalzi */
-.halo { animation:spin 9s linear infinite, appear 1.4s ease-out backwards; transition:opacity .35s; }
+@keyframes breathe-a { 0%, 18% { --a:0; } 50% { --a:.9; } 82%, 100% { --a:0; } }
+@keyframes breathe-b { 0%, 35% { --b:0; } 62% { --b:.75; } 90%, 100% { --b:0; } }
 /* col mouse su un elemento, anche gli aloni degli altri si attenuano */
 #tree.tracing .halo:not(.lit) { opacity:.22; }
 @keyframes appear { from { opacity:0; transform:scale(.88); } to { opacity:1; transform:none; } }
@@ -450,6 +451,36 @@ function fillArt(box, n, size) {
   if (known(n) && n.kind !== 'artist') box.append(el('em', n.parent ? 'in collection' : 'start'));
   return box;
 }
+// il colore medio della copertina, un po' schiarito perché si veda sul fondo scuro: "r g b", o niente se non c'è immagine
+const tints = new Map();
+function tintOf(n) {
+  if (!n.cover) return Promise.resolve(null);
+  const src = sized(n.cover, 56);
+  if (!tints.has(src)) tints.set(src, new Promise(ok => {
+    const i = new Image();
+    i.crossOrigin = 'anonymous';
+    i.onerror = () => ok(null);
+    i.onload = () => {
+      try {
+        const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+        c.width = c.height = 12;
+        g.drawImage(i, 0, 0, 12, 12);
+        const d = g.getImageData(0, 0, 12, 12).data, sum = [0, 0, 0];
+        for (let k = 0; k < d.length; k += 4) for (let j = 0; j < 3; j++) sum[j] += d[k + j];
+        ok(bright(sum.map(v => v / 144)));
+      } catch { ok(null); }
+    };
+    i.src = src;
+  }));
+  return tints.get(src);
+}
+// stessa tinta, ma abbastanza chiara e viva da leggersi come luce
+function bright([r, g, b]) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), mid = (max + min) / 2 || 1;
+  // più distanza dal grigio, poi su fino a una luminosità che si vede
+  const out = [r, g, b].map(v => mid + (v - mid) * 1.25), top = Math.max(...out, 1), k = 225 / top;
+  return out.map(v => Math.round(Math.max(0, Math.min(255, v * k)))).join(' ');
+}
 const art = (n, size) => fillArt(el('span', '', 'art' + (n.kind === 'artist' ? ' person' : '')), n, size);
 
 /* ---------- Deezer e Wikipedia ---------- */
@@ -582,7 +613,12 @@ function layout() {
 let joined = null;
 function fill(e, n) {
   e.box.classList.toggle('mine', known(n));
-  if (known(n) && !e.halo) { e.halo = halos.appendChild(el('i', '', 'halo')); setAt(e); }
+  if (known(n) && !e.halo) {
+    e.halo = halos.appendChild(el('i', '', 'halo'));
+    e.halo.style.animationDelay = `${-Math.random() * 31}s, ${-Math.random() * 7}s, ${-Math.random() * 11}s, 0s`;   // ognuno col suo tempo
+    setAt(e);
+  }
+  if (known(n)) tintOf(n).then(t => { for (const x of [e.halo, e.box]) x?.style.setProperty('--tint', t || ''); if (!t) for (const x of [e.halo, e.box]) x?.style.removeProperty('--tint'); });
   if (!known(n) && e.halo) { e.halo.remove(); e.halo = null; }
   if (joined === n.id && known(n)) {
     joined = null;
@@ -839,40 +875,60 @@ function facts(n) {
 /* ---------- far crescere l'albero ---------- */
 let busy = '', turn = 0;
 const say = t => { busy = t; menus(); dug(); };
-// a ricerca finita: un solo anello di puntini parte dalla copertina e attraversa tutto lo sfondo.
+// a ricerca finita: un solo anello di puntini parte dalla copertina e attraversa tutto lo sfondo, del colore della copertina.
 // Il bordo non è un cerchio: ondeggia, ogni volta in modo diverso, e cambia mentre avanza
-function wave(id) {
-  const a = els.get(id)?.box.querySelector('.art');
-  if (!a || still.matches || document.hidden) return;
-  const c = $('wave'), g = c.getContext('2d'), k = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+async function wave(id) {
+  const a = els.get(id)?.box.querySelector('.art'), n = byId(id);
+  if (!a || !n || still.matches || document.hidden) return;
+  const me = wave.run = (wave.run || 0) + 1, tint = (await tintOf(n) || '205 222 255').split(' ').map(Number);
+  if (me !== wave.run) return;
+  const c = $('wave'), g = c.getContext('2d'), W = innerWidth, H = innerHeight, k = W * H > 2.2e6 ? .75 : 1;   // puntini morbidi: non serve la risoluzione piena
   const r = a.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
-  c.width = W * k;
-  c.height = H * k;
-  const STEP = 9, THICK = 260, TAIL = 560, MS = 4200, far = Math.hypot(Math.max(x0, W - x0), Math.max(y0, H - y0)) * 1.22 + TAIL * .7;
+  if (c.width !== Math.round(W * k) || c.height !== Math.round(H * k)) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
+  const STEP = 9, THICK = 260, TAIL = 520, MS = 4200, far = Math.hypot(Math.max(x0, W - x0), Math.max(y0, H - y0)) * 1.22 + TAIL * .7;
+  // di ogni puntino distanza e direzione si calcolano una volta sola
+  const cols = Math.ceil(W / STEP), rows = Math.ceil(H / STEP), N = cols * rows, D = new Float32Array(N), A = new Uint16Array(N), TURN = 720;
+  for (let j = 0, i = 0; j < rows; j++) for (let q = 0; q < cols; q++, i++) {
+    const dx = q * STEP + STEP / 2 - x0, dy = j * STEP + STEP / 2 - y0;
+    D[i] = Math.hypot(dx, dy);
+    A[i] = Math.floor((Math.atan2(dy, dx) / 6.2832 + .5) * TURN) % TURN;
+  }
   // le gobbe del bordo: poche onde larghe, con fasi a caso
   const bumps = [[2, .16], [3, .12], [5, .07], [7, .04]].map(([n, amp]) => ({ n, amp, at: Math.random() * 6.283, turn: (Math.random() - .5) * 2.4 }));
-  const hue = 200 + Math.random() * 60, t0 = performance.now(), me = wave.run = (wave.run || 0) + 1;
+  // pochi livelli di luce: i puntini dello stesso livello si disegnano in un colpo solo
+  const LEVELS = 6, edge = new Float32Array(TURN), bins = Array.from({ length: LEVELS }, () => []), t0 = performance.now();
+  const inks = bins.map((_, l) => { const f = l / (LEVELS - 1); return `rgb(${tint.map(v => Math.round(v + (255 - v) * f * f * .5)).join(' ')})`; });
   (function frame(now) {
     if (me !== wave.run) return;
     const t = Math.min(1, (now - t0) / MS), R = far * (1 - (1 - t) ** 1.35), sec = (now - t0) / 1000;
     g.setTransform(k, 0, 0, k, 0, 0);
     g.clearRect(0, 0, W, H);
     if (t >= 1) return;
-    for (let y = STEP / 2; y < H; y += STEP) for (let x = STEP / 2; x < W; x += STEP) {
-      const dx = x - x0, dy = y - y0, d = Math.hypot(dx, dy), th = Math.atan2(dy, dx);
-      let edge = 1;
-      for (const b of bumps) edge += b.amp * Math.sin(b.n * th + b.at + b.turn * sec);
-      const off = d - R * edge;   // davanti al fronte è positivo, dietro negativo
-      if (off > THICK * .5 || off < -TAIL) continue;
+    for (let i = 0; i < TURN; i++) { const th = (i / TURN - .5) * 6.2832; let e = 1; for (const b of bumps) e += b.amp * Math.sin(b.n * th + b.at + b.turn * sec); edge[i] = R * e; }
+    for (const b of bins) b.length = 0;
+    const half = THICK / 2;
+    for (let i = 0; i < N; i++) {
+      const off = D[i] - edge[A[i]];   // davanti al fronte è positivo, dietro negativo
+      if (off > half || off < -TAIL) continue;
       // acceso sul fronte, una scia che si spegne dietro
-      const v = off > 0 ? (1 - off / (THICK * .5)) ** 1.5 : Math.max((1 + off / TAIL) ** 2 * .7, 1 + off / (THICK * .5));
-      if (v < .03) continue;
-      const front = Math.max(0, 1 + (off > 0 ? -off : off) / (THICK * .5));
-      g.fillStyle = `hsl(${hue + th * 28 + sec * 40} ${70 + front * 30}% ${60 + front * 32}% / ${Math.min(1, v) * Math.min(1, sec * 5, (1 - t) * 5)})`;
-      g.beginPath();
-      g.arc(x, y, 1.3 + front * 1.4, 0, 6.283);
-      g.fill();
+      const v = off > 0 ? (1 - off / half) ** 1.5 : Math.max((1 + off / TAIL) ** 2 * .7, 1 + off / half);
+      if (v > .07) bins[Math.min(LEVELS - 1, Math.floor(v * LEVELS))].push(i);
     }
+    const fade = Math.min(1, sec * 5, (1 - t) * 5);
+    bins.forEach((list, l) => {
+      if (!list.length) return;
+      const f = (l + .5) / LEVELS, rad = 1.2 + f * 1.5;
+      g.globalAlpha = f * fade;
+      g.fillStyle = inks[l];
+      g.beginPath();
+      // tondi solo i più accesi: gli altri sono così piccoli che un quadratino è uguale e costa molto meno
+      const round = l >= LEVELS - 2, side = rad * 1.75;
+      for (const i of list) {
+        const x = (i % cols) * STEP + STEP / 2, y = Math.floor(i / cols) * STEP + STEP / 2;
+        if (round) { g.moveTo(x + rad, y); g.arc(x, y, rad, 0, 6.2832); } else g.rect(x - side / 2, y - side / 2, side, side);
+      }
+      g.fill();
+    });
     requestAnimationFrame(frame);
   })(t0);
 }
@@ -929,7 +985,7 @@ async function growing(list, opts, set) {
     sortGenres();
     const p = els.get(sel);
     if (p && !filtering()) look(p.tx + (opts.rest ? COL / 2 : 0), p.ty);
-    if (from) wave(from);
+    if (from) setTimeout(() => wave(from), 550);   // prima l'albero finisce di comparire, poi parte l'onda: insieme si rubano i fotogrammi
   } catch (e) { if (me !== turn) return; digging = null; console.error(e); say('Deezer is not responding, reload in a moment'); }
 }
 // l'albero intero, da tutte le partenze

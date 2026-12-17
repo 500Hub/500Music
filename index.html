@@ -71,45 +71,25 @@ a { color:inherit; text-underline-offset:3px; }
 .go .art { transition:transform .45s cubic-bezier(.2,.7,.2,1); transform-origin:right center; }
 .node:hover .art { transform:scale(1.05); }
 .node.sel .art { transform:scale(1.14); }
-/* gli elementi della collection hanno un alone di puntini che gira piano; chi entra adesso si accende con un'onda */
-@property --spin { syntax:'<angle>'; inherits:false; initial-value:0deg; }
-.node.mine .art { box-shadow:0 0 0 1.5px var(--ink), 0 0 26px 2px rgb(170 200 255 / .22); }
-.node.mine b { text-shadow:0 0 18px rgb(170 200 255 / .45); }
+/* il bordo degli elementi della collection è fatto di puntini del colore della copertina: li disegna paintHalo() su una piccola tela */
+.node.mine .art { box-shadow:0 0 22px 1px rgb(var(--tint, 170 200 255) / .2); }
+.node.mine b { text-shadow:0 0 18px rgb(var(--tint, 170 200 255) / .4); }
 /* l'alone sta in uno strato sotto tutto: copertine, linee e testi gli passano sopra */
 .halos { position:absolute; inset:0; pointer-events:none; }
-.halo { position:absolute; left:-130px; top:-130px; width:260px; height:260px;
-  background:radial-gradient(circle, rgb(215 230 255) 0 1.5px, transparent 2px) 0 0 / 9px 9px;
-  /* tre macchie che girano a velocità diverse: il bordo ondeggia invece di restare un cerchio */
-  --m:radial-gradient(84px circle at calc(50% + 24px * cos(var(--spin))) calc(50% + 18px * sin(var(--spin))), #000 50%, transparent),
-    radial-gradient(76px circle at calc(50% + 28px * cos(var(--spin) * 2 + 130deg)) calc(50% + 22px * sin(var(--spin) + 130deg)), #000 50%, transparent),
-    radial-gradient(70px circle at calc(50% + 30px * cos(var(--spin) + 250deg)) calc(50% + 26px * sin(var(--spin) * 3 + 250deg)), #000 50%, transparent);
-  -webkit-mask:var(--m); mask:var(--m);
- }
-@keyframes spin { to { --spin:360deg; } }
-/* l'alone compare piano, senza rimbalzi */
-.halo { animation:spin 9s linear infinite, appear 1.4s ease-out both; }
-@keyframes appear { from { opacity:0; transform:scale(.88); } to { opacity:1; transform:none; } }
+.halo { position:absolute; left:0; top:0; width:0; height:0; animation:appear 1.4s ease-out backwards; transition:opacity .35s; }
+.halo canvas { position:absolute; left:-100px; top:-100px; width:200px; height:200px; transition:transform .45s cubic-bezier(.2,.7,.2,1); }
+/* la copertina scelta è più grande: il bordo la segue */
+.halo.sel canvas { transform:translateX(-6.7px) scale(1.14); }
+/* col mouse su un elemento, anche gli aloni degli altri si attenuano */
+#tree.tracing .halo:not(.lit) { opacity:.22; }
+@keyframes appear { from { opacity:0; } to { opacity:1; } }
 .node.joined .art { animation:join 1.8s cubic-bezier(.2,.7,.2,1); }
 @keyframes join {
   0% { filter:brightness(1.7); }
   100% { filter:none; }
 }
-/* a ricerca finita, un'onda di puntini attraversa tutto lo sfondo partendo dall'elemento */
-@property --r { syntax:'<length>'; inherits:false; initial-value:0px; }
-#wave { position:fixed; inset:0; pointer-events:none; opacity:0;
-  background:radial-gradient(circle, rgb(225 236 255) 0 1.7px, transparent 2.2px) 0 0 / 12px 12px, radial-gradient(circle at var(--x) var(--y), rgb(150 185 255 / .16), rgb(150 185 255 / .05) var(--r), transparent);
-  /* un disco di puntini, più acceso sul bordo: si allarga fino a riempire lo schermo, respira due volte e torna indietro */
-  --m:radial-gradient(circle at var(--x) var(--y), rgb(0 0 0 / .55) calc(var(--r) - 320px), #000 calc(var(--r) - 70px), #000 calc(var(--r) - 10px), transparent calc(var(--r) + 90px));
-  -webkit-mask:var(--m); mask:var(--m); }
-#wave.go { animation:wave 4.6s ease-in-out forwards; }
-@keyframes wave {
-  0% { --r:0px; opacity:0; }
-  6% { opacity:1; }
-  30% { --r:var(--end); }
-  45% { --r:calc(var(--end) * .72); }
-  60% { --r:var(--end); opacity:1; }
-  100% { --r:0px; opacity:0; }
-}
+/* a ricerca finita, un solo anello di puntini parte dall'elemento e attraversa lo sfondo: lo disegna wave() su una tela */
+#wave { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; }
 @media (prefers-reduced-motion:reduce) { .node.joined .art, .halo { animation:none; } #wave { display:none; } }
 .node b { display:block; font:400 21px/1 var(--serif); letter-spacing:-.01em; }
 .node.sel b, .node:hover b { font-style:italic; }
@@ -333,7 +313,7 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
 </head>
 <body>
 <img id="aura" alt="">
-<div id="wave"></div>
+<canvas id="wave"></canvas>
 <header id="bar" role="search">
   <a id="logo" href="./" aria-label="500Music, home">500Music</a>
   <button id="coll" aria-label="Collections" aria-expanded="false" aria-controls="colls" hidden><span></span></button>
@@ -403,7 +383,8 @@ try {
 <script>
 const $ = id => document.getElementById(id);
 const { norm, bare } = Engine;
-const COL = 350, ROW = 126, PAD = 80, TOP = 150;
+// tutto sta su una griglia di 4.5 px (quella dei puntini): i centri delle copertine cadono su multipli di 9
+const COL = 351, ROW = 126, PAD = 84, TOP = 150;
 
 /* ---------- la collection aperta: gli album da cui parti e gli artisti che non vuoi ---------- */
 let seeds = [], no = [], nodes = [], sel = null, allDisco = false, linked = false;
@@ -461,6 +442,36 @@ function fillArt(box, n, size) {
   // sulla foto di un artista niente scritte: basta l'alone
   if (known(n) && n.kind !== 'artist') box.append(el('em', n.parent ? 'in collection' : 'start'));
   return box;
+}
+// il colore medio della copertina, un po' schiarito perché si veda sul fondo scuro: "r g b", o niente se non c'è immagine
+const tints = new Map();
+function tintOf(n) {
+  if (!n.cover) return Promise.resolve(null);
+  const src = sized(n.cover, 56);
+  if (!tints.has(src)) tints.set(src, new Promise(ok => {
+    const i = new Image();
+    i.crossOrigin = 'anonymous';
+    i.onerror = () => ok(null);
+    i.onload = () => {
+      try {
+        const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+        c.width = c.height = 12;
+        g.drawImage(i, 0, 0, 12, 12);
+        const d = g.getImageData(0, 0, 12, 12).data, sum = [0, 0, 0];
+        for (let k = 0; k < d.length; k += 4) for (let j = 0; j < 3; j++) sum[j] += d[k + j];
+        ok(bright(sum.map(v => v / 144)));
+      } catch { ok(null); }
+    };
+    i.src = src;
+  }));
+  return tints.get(src);
+}
+// stessa tinta, ma abbastanza chiara e viva da leggersi come luce
+function bright([r, g, b]) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), mid = (max + min) / 2 || 1;
+  // più distanza dal grigio, poi su fino a una luminosità che si vede
+  const out = [r, g, b].map(v => mid + (v - mid) * 1.25), top = Math.max(...out, 1), k = 225 / top;
+  return out.map(v => Math.round(Math.max(0, Math.min(255, v * k)))).join(' ');
 }
 const art = (n, size) => fillArt(el('span', '', 'art' + (n.kind === 'artist' ? ' person' : '')), n, size);
 
@@ -575,7 +586,7 @@ function layout() {
     deepest = Math.max(deepest, d);
     const ys = (under.get(n.id) || []).filter(k => !placed.has(k.id)).map(k => place(k, d + 1, n.id));
     const y = !ys.length ? TOP + row++ * ROW : on ? ys[0] : (ys[0] + ys.at(-1)) / 2;
-    pos[n.id] = { x: PAD / 2 + d * COL, y, up };
+    pos[n.id] = { x: PAD / 2 + d * COL, y: Math.round(y / 9) * 9, up };
     return y;
   };
   for (const [kind, name, hint] of LANES) {
@@ -594,17 +605,20 @@ function layout() {
 let joined = null;
 function fill(e, n) {
   e.box.classList.toggle('mine', known(n));
-  if (known(n) && !e.halo) { e.halo = halos.appendChild(el('i', '', 'halo')); setAt(e); }
+  if (known(n) && !e.halo) {
+    e.halo = halos.appendChild(el('i', '', 'halo'));
+    e.halo.append(haloCanvas(e, n.kind === 'artist'));
+    setAt(e);
+  }
+  if (known(n)) tintOf(n).then(t => { e.tint = t; if (t) e.box.style.setProperty('--tint', t); else e.box.style.removeProperty('--tint'); if (still.matches) paintHalo(e, 0); });
   if (!known(n) && e.halo) { e.halo.remove(); e.halo = null; }
   if (joined === n.id && known(n)) {
     joined = null;
     e.box.classList.remove('joined');
     void e.box.offsetWidth;
     e.box.classList.add('joined');
-    e.halo?.classList.remove('joined');
-    void e.halo?.offsetWidth;
-    e.halo?.classList.add('joined');
-    setTimeout(() => { e.box.classList.remove('joined'); e.halo?.classList.remove('joined'); }, 1900);
+    e.kick = performance.now();   // il bordo si allarga tutto insieme, una volta
+    setTimeout(() => e.box.classList.remove('joined'), 1900);
   }
   const key = JSON.stringify([n.title, n.artist, n.year, n.genres, n.cover, n.score, known(n), n.draft, n.kind]);
   if (e.key === key) return;
@@ -632,9 +646,74 @@ function fill(e, n) {
     e.box.append(b);
   }
 }
+/* Il bordo di puntini. Di solito è solo il contorno della copertina; ogni tanto, da un lato alla volta, si gonfia verso fuori
+   in più file di puntini e poi rientra: l'alone è il bordo stesso che si allarga. Una tela piccola per elemento, un solo giro per tutte */
+// distanza e misura dei puntini: le stesse in tutto il sito (l'onda usa una griglia di passo doppio)
+const DOT_GAP = 4.5, DOT = 1;
+// il bordo di puntini, coi valori regolati nel laboratorio delle animazioni: per cambiarlo basta toccare questi
+const HALO = { rings: 4, dotGrow: 1, thr: .3, irr: 1, holes: .45, holeSize: 1, holeSpeed: 1.2, speed: 1, curve: 1, breath: .2, breathSpeed: .6,
+  push: 1, rise: 400, decay: 600, o0: .3, o1: .2, oOut: 1, exag: .4 };
+const seenHalo = new IntersectionObserver(list => { for (const x of list) { x.target.seen = x.isIntersecting; if (x.isIntersecting && still.matches) x.target.paint(); } });
+function haloCanvas(e, round) {
+  const c = el('canvas'), k = Math.min(2, devicePixelRatio || 1), h = 11 * DOT_GAP, r = round ? h : DOT_GAP, side = 2 * (h - r), pts = [];
+  c.width = c.height = 200 * k;
+  // i punti di ogni fila (quadrato dagli angoli appena tondi, o cerchio per gli artisti), ognuno con la sua direzione verso fuori.
+  // Sui lati stessa distanza a ogni fila; sugli angoli la fila esterna è più lunga, quindi ha più puntini
+  for (let j = 0; j < HALO.rings; j++) {
+    const one = [], arc = (r + j * DOT_GAP) * Math.PI / 2;
+    if (round) for (let i = 0, n = Math.max(4, Math.round(4 * arc / DOT_GAP)); i < n; i++) { const a = i / n * 6.2832; one.push([Math.cos(a) * h, Math.sin(a) * h, Math.cos(a), Math.sin(a)]); }
+    else {
+      // i puntini dei lati cadono sulla griglia, estremi compresi; quelli dell'angolo riempiono l'arco in mezzo
+      for (let i = 0, n = Math.round(side / DOT_GAP); i <= n; i++) one.push([-h + r + i * DOT_GAP, -h, 0, -1]);
+      for (let i = 0, n = Math.max(0, Math.round(arc / DOT_GAP) - 1); i < n; i++) { const a = (i + 1) / (n + 1) * Math.PI / 2, nx = Math.sin(a), ny = -Math.cos(a); one.push([h - r + nx * r, -h + r + ny * r, nx, ny]); }
+    }
+    for (let q = 0; q < (round ? 1 : 4); q++) for (let [x, y, nx, ny] of one) {
+      for (let t = 0; t < q; t++) [x, y, nx, ny] = [-y, x, -ny, nx];   // gli altri tre lati sono il primo girato
+      pts.push([x, y, nx, ny, Math.atan2(y, x), j]);
+    }
+  }
+  e.ring = { g: c.getContext('2d'), k, pts, at: [0, 1, 2, 3, 4, 5].map(() => Math.random() * 6.2832), pace: .75 + Math.random() * .5 };
+  c.paint = () => paintHalo(e, 0);
+  seenHalo.observe(c);
+  return c;
+}
+function paintHalo(e, now) {
+  const o = e.ring, g = o.g, H = HALO, at = o.at, sec = now / 1000 * o.pace * H.speed, hs = now / 1000 * H.holeSpeed, hz = H.holeSize, calm = still.matches;
+  // la spinta di quando entra nella collection o di quando l'onda della ricerca gli passa sopra: allarga le onde che ci sono già
+  const since = now - (e.kick ?? -1e9), push = since >= 0 && since < H.rise + H.decay * 6 ? Math.sin(Math.min(1, since / H.rise) * 1.5708) * Math.exp(-Math.max(0, since - H.rise) / H.decay) : 0;
+  const breath = .5 + .5 * Math.sin(sec * H.breathSpeed + at[3]), soft = (lo, hi, x) => { const f = Math.min(1, Math.max(0, (x - lo) / (hi - lo))); return f * f * (3 - 2 * f); };
+  g.setTransform(o.k, 0, 0, o.k, 100 * o.k, 100 * o.k);
+  g.clearRect(-100, -100, 200, 200);
+  g.fillStyle = `rgb(${e.tint || '205 222 255'})`;
+  for (const [x, y, nx, ny, u, j] of o.pts) {
+    // quanto è gonfio il bordo in questo punto: onde di passo diverso che girano nei due versi, così non si ripete mai uguale
+    const w = .42 * Math.sin(u + at[0] + sec * 1.7) + H.irr * (.28 * Math.sin(2 * u + at[1] - sec * 1.25) + .18 * Math.sin(3 * u + at[2] + sec * 2.3) + .12 * Math.sin(5 * u - at[0] - sec * 3.1));
+    const a = calm ? 0 : Math.min(1, Math.max(0, (w - H.thr + breath * H.breath + push * H.push * H.exag) / .6) ** H.curve);
+    // dove il bordo è fermo, a tratti mancano puntini: a volte resta una fila sola, a volte nessuna. Dove si gonfia tornano
+    let keep = 1;
+    if (j < 2 && H.holes > 0 && !calm) {
+      const q = .5 + .5 * (.55 * Math.sin(3 / hz * u + at[4] + hs * .9) + .3 * Math.sin(7 / hz * u - at[5] - hs * 1.4) + .15 * Math.sin(13 / hz * u + at[4] + hs * 2.1));
+      const cut = H.holes * (j ? 1.25 : .8);   // la seconda fila sparisce più spesso della prima
+      keep = Math.max(soft(cut - .08, cut + .08, q), Math.min(1, a * 3));
+    }
+    const v = (j === 0 ? H.o0 + (1 - H.o0) * a : j === 1 ? H.o1 + .45 * a : Math.min(1, Math.max(0, a * 2.2 - (j - 2))) * (j === 2 ? H.oOut : H.oOut * .63)) * keep;
+    if (v < .02) continue;
+    const out = j * DOT_GAP, rad = DOT + a * H.dotGrow * H.exag;
+    g.globalAlpha = v;
+    g.beginPath();
+    g.arc(x + nx * out, y + ny * out, rad, 0, 6.2832);
+    g.fill();
+  }
+}
+(function haloLoop(now) {
+  requestAnimationFrame(haloLoop);
+  if (document.hidden || still.matches || now - (haloLoop.last || 0) < 30) return;   // trenta volte al secondo bastano
+  haloLoop.last = now;
+  for (const e of els.values()) if (e.halo && e.halo.firstChild.seen) paintHalo(e, now);
+})(0);
 function setAt(e) {
   e.box.style.transform = `translate(${e.x}px, ${e.y}px) translateY(-50%)`;
-  if (e.halo) e.halo.style.translate = `${e.x + 48}px ${e.y}px`;
+  if (e.halo) e.halo.style.transform = `translate(${e.x + 48}px, ${e.y}px)`;
   const a = e.up && els.get(e.up);
   if (!a) return;
   const x1 = a.x + 296, x2 = e.x - 9, m = (x1 + x2) / 2, d = `M${x1} ${a.y}C${m} ${a.y} ${m} ${e.y} ${x2} ${e.y}`;
@@ -706,6 +785,7 @@ function draw(falls = false) {
     fill(e, n);
     Object.assign(e, { up: p.up, tx: p.x, ty: p.y });
     e.box.classList.toggle('sel', n.id === sel);
+    e.halo?.classList.toggle('sel', n.id === sel);
     if (!p.up) { e.base.removeAttribute('d'); e.trace.removeAttribute('d'); }
   }
   const path = new Set();
@@ -726,12 +806,13 @@ let hovering = null, intent = 0;
 function trace(id) {
   if (hovering === id) return;
   hovering = id;
-  for (const e of els.values()) { e.box.classList.remove('lit'); e.base.classList.remove('lit'); e.trace.classList.remove('lit'); }
+  for (const e of els.values()) { e.box.classList.remove('lit'); e.base.classList.remove('lit'); e.trace.classList.remove('lit'); e.halo?.classList.remove('lit'); }
   tree.classList.toggle('tracing', !!id);
   const way = [];
   for (let i = id; i && els.has(i); i = els.get(i).up) way.unshift(els.get(i));
   way.forEach((e, i) => {
     e.box.classList.add('lit');
+    e.halo?.classList.add('lit');
     e.base.classList.add('lit');
     e.trace.style.animationDelay = Math.max(0, i - 1) * 130 + 'ms';
     e.trace.classList.add('lit');
@@ -850,17 +931,88 @@ function facts(n) {
 /* ---------- far crescere l'albero ---------- */
 let busy = '', turn = 0;
 const say = t => { busy = t; menus(); dug(); };
-// a ricerca finita: un'onda su tutto lo sfondo, dalla copertina dell'elemento
-function wave(id) {
-  const a = els.get(id)?.box.querySelector('.art');
-  if (!a || still.matches || document.hidden) return;
-  const r = a.getBoundingClientRect(), w = $('wave'), x = r.left + r.width / 2, y = r.top + r.height / 2;
-  w.style.setProperty('--x', x + 'px');
-  w.style.setProperty('--y', y + 'px');
-  w.style.setProperty('--end', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 260 + 'px');
-  w.classList.remove('go');
-  void w.offsetWidth;
-  w.classList.add('go');
+// a ricerca finita: un solo anello di puntini parte dalla copertina e attraversa tutto lo sfondo, del colore della copertina.
+// Il bordo non è un cerchio: ondeggia, ogni volta in modo diverso, e cambia mentre avanza
+const WAVE_MS = 1960, WAVE_GO = .285;   // durata dell'onda, e a che punto finisce il rientro e parte lo scatto
+async function wave(id) {
+  const a = els.get(id)?.box.querySelector('.art'), n = byId(id);
+  if (!a || !n || still.matches || document.hidden) return;
+  const me = wave.run = (wave.run || 0) + 1, tint = (await tintOf(n) || '205 222 255').split(' ').map(Number);
+  if (me !== wave.run) return;
+  const c = $('wave'), g = c.getContext('2d'), W = innerWidth, H = innerHeight, k = W * H > 2.2e6 ? .75 : 1;   // puntini morbidi: non serve la risoluzione piena
+  if (c.width !== Math.round(W * k) || c.height !== Math.round(H * k)) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
+  // La griglia dell'onda è quella dei bordi, un puntino sì e uno no: stessa origine dell'albero e stesso zoom, così combaciano.
+  // Il centro è la copertina, che è un punto della griglia. Se l'albero si sposta o si ridisegna, l'onda la segue: place() rifà i conti
+  const TURN = 720;
+  let STEP, x0, y0, ox, oy, cols, rows, N = 0, D, A, was = '';
+  const place = () => {
+    const at = els.get(id), box = tree.getBoundingClientRect(), zoom = box.width / tree.offsetWidth || 1;
+    if (!at) return;
+    const key = [box.left, box.top, zoom, at.x, at.y].map(v => v.toFixed(1)).join();
+    if (key === was) return;
+    was = key;
+    STEP = DOT_GAP * 2 * zoom * (zoom < .7 ? 2 : 1);
+    x0 = box.left + (at.x + 48) * zoom; y0 = box.top + at.y * zoom;
+    ox = (box.left % STEP + STEP) % STEP - STEP; oy = (box.top % STEP + STEP) % STEP - STEP;
+    cols = Math.ceil((W - ox) / STEP) + 1; rows = Math.ceil((H - oy) / STEP) + 1;
+    if (cols * rows > N) { D = new Float32Array(cols * rows); A = new Uint16Array(cols * rows); }
+    N = cols * rows;
+    // di ogni puntino distanza e direzione dal centro
+    for (let j = 0, i = 0; j < rows; j++) for (let q = 0; q < cols; q++, i++) {
+      const dx = ox + q * STEP - x0, dy = oy + j * STEP - y0;
+      D[i] = Math.hypot(dx, dy);
+      A[i] = Math.floor((Math.atan2(dy, dx) / 6.2832 + .5) * TURN) % TURN;
+    }
+  };
+  place();
+  if (!N) return;
+  // quanta strada deve fare: fino all'angolo più lontano, da qualunque punto dello schermo parta
+  const THICK = 560, TAIL = 620, MS = WAVE_MS, far = Math.hypot(Math.max(x0, W - x0, W / 2), Math.max(y0, H - y0, H / 2)) * 1.22 + TAIL * .7;
+  // le gobbe del bordo: poche onde larghe, con fasi a caso
+  const bumps = [[2, .16], [3, .12], [5, .07], [7, .04]].map(([n, amp]) => ({ n, amp, at: Math.random() * 6.283, turn: (Math.random() - .5) * 2.4 }));
+  // "carica e parte", in tre tempi che si vedono: il fronte esce un poco, rientra quasi fino alla copertina, poi scatta e attraversa tutto
+  const OUT = Math.min(.14, 130 / far), soft = u => u * u * (3 - 2 * u);
+  const go = t => t < WAVE_GO / 2 ? OUT * (1 - (1 - t / (WAVE_GO / 2)) ** 3) : t < WAVE_GO ? OUT * (1 - .82 * soft((t - WAVE_GO / 2) / (WAVE_GO / 2))) : OUT * .18 + (1 - OUT * .18) * (1 - (1 - ((t - WAVE_GO) / (1 - WAVE_GO)) ** 1.5) ** 2);
+  // quando il fronte passa su un elemento della collection, il suo bordo di puntini si gonfia
+  for (const e of els.values()) if (e.halo) { const b = e.halo.getBoundingClientRect(), d = Math.hypot(b.left - x0, b.top - y0) / far; let t = 0; while (t < 1 && go(t) < d) t += .01; e.kick = performance.now() + MS * t; }
+  // tanti livelli di luce, così la sfumatura non fa scalini; i puntini dello stesso livello si disegnano in un colpo solo
+  const LEVELS = 32, edge = new Float32Array(TURN), bins = Array.from({ length: LEVELS }, () => []), t0 = performance.now();
+  const inks = bins.map((_, l) => { const f = l / (LEVELS - 1); return `rgb(${tint.map(v => Math.round(v + (255 - v) * f ** 3 * .75)).join(' ')})`; });
+  (function frame(now) {
+    if (me !== wave.run) return;
+    const t = Math.min(1, (now - t0) / MS), R = far * go(t), sec = (now - t0) / 1000;
+    g.setTransform(k, 0, 0, k, 0, 0);
+    g.clearRect(0, 0, W, H);
+    if (t >= 1) return;
+    place();
+    for (let i = 0; i < TURN; i++) { const th = (i / TURN - .5) * 6.2832; let e = 1; for (const b of bumps) e += b.amp * Math.sin(b.n * th + b.at + b.turn * sec); edge[i] = R * e; }
+    for (const b of bins) b.length = 0;
+    // vicino alla copertina il fronte è sottile: si allarga mentre si allontana
+    const wide = Math.min(1, .2 + R / 650), half = THICK / 2 * wide, tail = TAIL * wide;
+    for (let i = 0; i < N; i++) {
+      const off = D[i] - edge[A[i]];   // davanti al fronte è positivo, dietro negativo
+      if (off > half || off < -tail) continue;
+      // acceso sul fronte, una scia che si spegne dietro
+      const u = off > 0 ? 1 - off / half : 1 + off / tail, v = u * u * (3 - 2 * u) * (off > 0 ? 1 : .35 + .65 * u);   // sale e scende senza spigoli
+      if (v > .03) bins[Math.min(LEVELS - 1, Math.floor(v * LEVELS))].push(i);
+    }
+    const fade = Math.min(1, sec * 9, (1 - t) * 4);
+    bins.forEach((list, l) => {
+      if (!list.length) return;
+      const f = (l + .5) / LEVELS, rad = 1 + f * f * 2.6;
+      g.globalAlpha = f * fade;
+      g.fillStyle = inks[l];
+      g.beginPath();
+      // tondi solo i più accesi: gli altri sono così piccoli che un quadratino è uguale e costa molto meno
+      const round = rad > 2, side = rad * 1.75;
+      for (const i of list) {
+        const x = ox + (i % cols) * STEP, y = oy + Math.floor(i / cols) * STEP;
+        if (round) { g.moveTo(x + rad, y); g.arc(x, y, rad, 0, 6.2832); } else g.rect(x - side / 2, y - side / 2, side, side);
+      }
+      g.fill();
+    });
+    requestAnimationFrame(frame);
+  })(t0);
 }
 // l'elemento da cui sta crescendo una ricerca: sotto c'è scritto finché non ha finito
 let digging = null;
@@ -906,6 +1058,8 @@ async function growing(list, opts, set) {
     await covers(r.nodes);
     if (me !== turn) return;
     const from = digging;
+    // l'onda parte adesso: esce e rientra mentre l'albero ancora non c'è, e scatta nel momento in cui compare tutto
+    if (from && els.has(from) && !still.matches && !document.hidden) { wave(from); await new Promise(ok => setTimeout(ok, WAVE_MS * WAVE_GO - 60)); if (me !== turn) return; }
     digging = null;
     set(r.nodes);
     grown = stamp() + wishKey();
@@ -915,7 +1069,6 @@ async function growing(list, opts, set) {
     sortGenres();
     const p = els.get(sel);
     if (p && !filtering()) look(p.tx + (opts.rest ? COL / 2 : 0), p.ty);
-    if (from) wave(from);
   } catch (e) { if (me !== turn) return; digging = null; console.error(e); say('Deezer is not responding, reload in a moment'); }
 }
 // l'albero intero, da tutte le partenze

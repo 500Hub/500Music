@@ -125,3 +125,13 @@ test('fitsAlbum: voto minimo e decennio, con l\'anno di Wikipedia', () => {
   assert.equal(Engine.fitsAlbum({ decades: ['199'] }, { dz: 1, date: '1995-01-01' }), false);
   assert.equal(Engine.fitsAlbum(null, { dz: 1 }), true);
 });
+
+/* ---------- plant: i dischi che passano i filtri sono sparsi ---------- */
+test('plant, con i filtri: un disco senza anelli intermedi si attacca alla radice', () => {
+  // 1 → 2 → 3: solo 3 passa i filtri, e 1 e 3 non sono legati direttamente
+  const links = new Map([[1, new Map([[2, 1]])], [2, new Map([[1, 1], [3, 1]])], [3, new Map([[2, 1]])]]);
+  const j = { links, taste: { like: () => .1 }, prize: () => 1, deep: () => 1 };
+  assert.equal(Engine.plant(j, [1], [{ dz: 3, title: 'Tre' }], 5).length, 0);
+  const loose = Engine.plant(j, [1], [{ dz: 3, title: 'Tre' }], 5, true);
+  assert.deepEqual(copia(loose.map(c => [c.dz, c.up])), [[3, 1]]);
+});

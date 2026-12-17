@@ -11,6 +11,9 @@ Sito statico (GitHub Pages), niente server e niente build. Tutto gira nel browse
 - Voti della critica (Wikipedia) e voti degli utenti (MusicBrainz) restano separati.
 - Commenti e nomi nel codice in italiano, README in inglese.
 
+- Tre tipi di partenza, tre righe nell'albero: album (più d'uno, solo col +), artista e genere (uno per riga, il nuovo sostituisce il vecchio). "dig from here" lascia l'elemento al suo posto e lo mette nella collection.
+- Alberi di artisti e alberi di dischi non si mescolano mai: `grow()` in `engine.js` li fa crescere separati. Id: `al-`/`ar-` dischi, `pe-`/`pa-` artisti, `ge-` generi; nel grafo un genere è un numero negativo.
+
 ## Fonti
 
 - Deezer (JSONP, 50 richieste ogni 5 s): ricerca, album, tracce, artisti correlati, radio. La coda in `engine.js` ne lascia partire 48 per finestra, subito e insieme: il tempo di una crescita a freddo (circa 25 s) è quasi tutto questo limite, quindi per andare più veloci bisogna fare meno richieste a Deezer. Una pagina artista Deezer può mescolare omonimi: `profile()` in `engine.js` lo controlla.

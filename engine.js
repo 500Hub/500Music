@@ -729,7 +729,10 @@ const Engine = (() => {
     };
     return { links, near, taste, prize, deep, known: alone.map(a => [a.ids[0], a.near]) };
   }
-  function plant({ links, taste, prize, deep }, roots, pool, size) {
+  // loose: con i filtri di una ricerca nuova, o sotto un genere, i dischi giusti sono sparsi e tra loro mancano gli anelli intermedi.
+  // Allora un disco si può attaccare anche a chi gli somiglia nei generi, o alla sua radice, da cui il cammino è arrivato davvero.
+  // true vale per tutte le radici; un Set solo per quelle radici
+  function plant({ links, taste, prize, deep }, roots, pool, size, loose) {
     const tree = new Map(), titles = new Set(), out = [], kids = new Map(), weight = new Map();
     for (const r of roots) tree.set(r, { depth: 0, root: r });
     const value = new Map(pool.map(c => [c.dz, prize(c.dz) * (c.score && c.score.of !== 1 ? 1 + .35 * Math.max(-1, Math.min(1, (c.score.value - 74) / 26)) : 1)]));
@@ -742,9 +745,11 @@ const Engine = (() => {
         const mine = kids.get(p) || [];
         if (at.depth >= 5 || mine.length >= room(at.depth) || !links.has(p)) continue;
         if (!strongest.has(p)) strongest.set(p, Math.max(...links.get(p).values()));
-        for (const [c, w] of links.get(p)) {
+        const free = loose === true || (loose instanceof Set && loose.has(at.root));
+        for (const [c, w] of free ? [...left.keys()].map(c => [c, links.get(p).get(c) || 0]) : links.get(p)) {
           if (!left.has(c)) continue;
-          const bond = .55 * w / strongest.get(p) + .45 * Math.min(1, 1.5 * taste.like(p, c));
+          if (!w && p !== at.root && taste.like(p, c) < .2) continue;
+          const bond = w ? .55 * w / strongest.get(p) + .45 * Math.min(1, 1.5 * taste.like(p, c)) : p === at.root ? .2 : .45 * Math.min(1, 1.5 * taste.like(p, c));
           const crowd = mine.length ? 1 - .3 * Math.max(...mine.map(k => taste.like(k, c))) : 1;   // fratelli diversi tra loro
           const fair = 1 / (1 + 2 * Math.max(0, (weight.get(at.root) || 0) / share - .6));          // ogni radice cresce
           const v = value.get(c) * deep(c, at.depth + 1) * bond ** .8 * crowd * fair * .8 ** at.depth;
@@ -791,7 +796,8 @@ const Engine = (() => {
   // sotto un artista di partenza l'albero è di artisti, non di dischi
   function person(c, j) {
     const n = dress(c, j), a = people.get(c.dz);
-    return { id: 'ar-' + c.dz, kind: 'artist', dz: c.dz, artist: a.name, title: a.name, cover: a.pic || '', year: '', genres: n.genres, tags: n.tags, score: null, reviews: [], up: c.up, note: n.note };
+    // "pa-": un artista nell'albero degli artisti; "ar-" è il disco di quell'artista nell'albero dei dischi
+    return { id: 'pa-' + c.dz, kind: 'artist', dz: c.dz, artist: a.name, title: a.name, cover: a.pic || '', year: '', genres: n.genres, tags: n.tags, score: null, reviews: [], up: c.up, note: n.note };
   }
   // i filtri di una ricerca nuova: generi dell'artista, decennio e voto del disco
   const wanted = w => !!(w && (w.genres?.length || w.decades?.length || w.min));
@@ -847,6 +853,8 @@ const Engine = (() => {
   async function growOne(seeds, { no = [], starts = [], rest = [], say, sketch, size, want } = {}, mine, faces) {
     const roots = [...new Set(seeds.map(s => s.dz).filter(Boolean))], g = Graph(), own = new Map(), scenes = [], anchors = [];
     const live = () => { if (mine !== era) throw new Error('superato'); };
+    // un albero di artisti non ha dischi: decennio e voto non lo riguardano, i generi sì
+    if (faces && want) want = { genres: want.genres };
     if (!wanted(want)) want = null;
     // sotto un artista di partenza crescono artisti, non dischi
     const persons = new Set(faces ? roots : []);
@@ -912,10 +920,10 @@ const Engine = (() => {
     const found = await harvest(j, skip, size, (step, a, b) => {
       if (step !== 'bozza') return say?.(step, a, b);
       // prima i nomi, poi le copertine
-      sketch?.(plant(j, roots, a.map(dz => ({ dz })), size).map(c => ({ id: 'ar-' + c.dz, kind: faces ? 'artist' : undefined, dz: c.dz, up: c.up, artist: people.get(c.dz).name, title: people.get(c.dz).name, cover: '', year: '', genres: facts.get(c.dz)?.genres.slice(0, 5) || [], score: null, reviews: [], note: '', draft: true })));
+      sketch?.(plant(j, roots, a.map(dz => ({ dz })), size).map(c => ({ id: (faces ? 'pa-' : 'ar-') + c.dz, kind: faces ? 'artist' : undefined, dz: c.dz, up: c.up, artist: people.get(c.dz).name, title: people.get(c.dz).name, cover: '', year: '', genres: facts.get(c.dz)?.genres.slice(0, 5) || [], score: null, reviews: [], note: '', draft: true })));
     }, want);
     live();
-    const planted = plant(j, roots, found, size), shown = planted.filter(c => persons.has(c.root)).map(c => c.dz);
+    const planted = plant(j, roots, found, size, want ? true : new Set(seeds.filter(s => s.kind === 'genre').map(s => s.dz))), shown = planted.filter(c => persons.has(c.root)).map(c => c.dz);
     if (shown.length) await pool(shown, 24, async id => { people.get(id).pic = await pictureOf(id); });
     live();
     const nodes = planted.map(c => persons.has(c.root) ? person(c, j) : dress(c, j));
@@ -942,5 +950,5 @@ const Engine = (() => {
 
   return { P, JUNK, grow, seed, polish, artist, genre, pictureOf, profile, language, users, deezer: path => deezer(path, true), jsonp, wiki, norm, bare, tidy, readPage, plain, genreName, people, facts, FAMILY, families,
     // per le prove
-    Graph, closeness, together, judge, grade, learn, fansOf, pool, shortlist, scene, members, fitsAlbum, genreId, name: (id, n) => meet(id, n), forget() { store = {}; localStorage.removeItem(KEY); } };
+    Graph, closeness, together, judge, grade, learn, fansOf, pool, shortlist, scene, members, fitsAlbum, genreId, plant, name: (id, n) => meet(id, n), forget() { store = {}; localStorage.removeItem(KEY); } };
 })();

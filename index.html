@@ -509,9 +509,11 @@ function layout() {
     under.get(up.id).push(n);
   }
   let row = 0, deepest = 0;
+  const placed = new Set();
   const place = (n, d, up) => {
+    placed.add(n.id);
     deepest = Math.max(deepest, d);
-    const ys = (under.get(n.id) || []).map(k => place(k, d + 1, n.id));
+    const ys = (under.get(n.id) || []).filter(k => !placed.has(k.id)).map(k => place(k, d + 1, n.id));
     const y = !ys.length ? TOP + row++ * ROW : on ? ys[0] : (ys[0] + ys.at(-1)) / 2;
     pos[n.id] = { x: PAD / 2 + d * COL, y, up };
     return y;
@@ -746,7 +748,8 @@ function panel() {
   $('discoMore').hidden = allDisco || list.length <= 9;
   $('discoMore').textContent = `show all ${list.length}`;
 
-  const kin = nodes.filter(x => x !== n && !x.draft && !known(x)).map(x => [x, x.genres.filter(g => n.genres.includes(g)).length])
+  // artisti con artisti, dischi con dischi
+  const kin = nodes.filter(x => x !== n && !x.draft && !known(x) && (x.kind === 'artist') === (n.kind === 'artist')).map(x => [x, x.genres.filter(g => n.genres.includes(g)).length])
     .filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 9);
   $('kinTitle').hidden = !kin.length;
   $('kin').replaceChildren(...kin.map(([x]) => tile(x, () => pick(x.id))));
@@ -771,7 +774,7 @@ function attach(list, starts = seeds) {
   for (const n of out) {
     // un artista si attacca solo a un artista, un disco solo a un disco o a un genere
     const roots = starts.filter(s => s.dz === n.up && (s.kind === 'artist') === (n.kind === 'artist')), hit = s => s.genres.filter(g => n.genres.includes(g)).length;
-    n.parent = roots.length ? roots.reduce((a, b) => hit(b) > hit(a) ? b : a).id : 'ar-' + n.up;
+    n.parent = roots.length ? roots.reduce((a, b) => hit(b) > hit(a) ? b : a).id : (n.kind === 'artist' ? 'pa-' : 'ar-') + n.up;
   }
   return out;
 }
@@ -792,7 +795,7 @@ async function growing(list, opts, set) {
     sortGenres();
     const p = els.get(sel);
     if (p && !filtering()) look(p.tx + (opts.rest ? COL / 2 : 0), p.ty);
-  } catch { if (me === turn) say('Deezer is not responding, reload in a moment'); }
+  } catch (e) { if (me !== turn) return; console.error(e); say('Deezer is not responding, reload in a moment'); }
 }
 // l'albero intero, da tutte le partenze
 async function regrow() {

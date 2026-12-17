@@ -79,13 +79,16 @@ a { color:inherit; text-underline-offset:3px; }
 .node.mine b { text-shadow:0 0 18px rgb(170 200 255 / .45); }
 /* l'alone sta in uno strato sotto tutto: copertine, linee e testi gli passano sopra */
 .halos { position:absolute; inset:0; pointer-events:none; }
-.halo { position:absolute; left:-108px; top:-108px; width:216px; height:216px;
+.halo { position:absolute; left:-130px; top:-130px; width:260px; height:260px;
   background:radial-gradient(circle, rgb(215 230 255) 0 1.5px, transparent 2px) 0 0 / 9px 9px;
-  -webkit-mask:radial-gradient(closest-side, #000 30%, rgb(0 0 0 / .5) 60%, transparent), conic-gradient(from var(--spin), rgb(0 0 0 / .15), #000 15%, rgb(0 0 0 / .15) 33%, #000 52%, rgb(0 0 0 / .15) 70%, #000 85%, rgb(0 0 0 / .15));
-  -webkit-mask-composite:source-in; mask-composite:intersect;
-  animation:spin 7s linear infinite; }
+  /* tre macchie che girano a velocità diverse: il bordo ondeggia invece di restare un cerchio */
+  --m:radial-gradient(84px circle at calc(50% + 24px * cos(var(--spin))) calc(50% + 18px * sin(var(--spin))), #000 50%, transparent),
+    radial-gradient(76px circle at calc(50% + 28px * cos(var(--spin) * 2 + 130deg)) calc(50% + 22px * sin(var(--spin) + 130deg)), #000 50%, transparent),
+    radial-gradient(70px circle at calc(50% + 30px * cos(var(--spin) + 250deg)) calc(50% + 26px * sin(var(--spin) * 3 + 250deg)), #000 50%, transparent);
+  -webkit-mask:var(--m); mask:var(--m);
+  animation:spin 9s linear infinite; }
 @keyframes spin { to { --spin:360deg; } }
-.halo.joined { animation:spin 2.4s linear infinite, burst 1.9s cubic-bezier(.2,.7,.2,1); }
+.halo.joined { animation:spin 3s linear infinite, burst 1.9s cubic-bezier(.2,.7,.2,1); }
 @keyframes burst {
   0% { transform:scale(.4); opacity:0; }
   30% { transform:scale(1.35); opacity:1; filter:brightness(1.8); }
@@ -100,10 +103,11 @@ a { color:inherit; text-underline-offset:3px; }
 @property --r { syntax:'<length>'; inherits:false; initial-value:0px; }
 #wave { position:fixed; inset:0; pointer-events:none; opacity:0;
   background:radial-gradient(circle, rgb(215 230 255) 0 1.3px, transparent 1.8px) 0 0 / 11px 11px;
-  -webkit-mask:radial-gradient(circle at var(--x) var(--y), transparent calc(var(--r) - 90px), #000 calc(var(--r) - 18px), rgb(0 0 0 / .4) var(--r), transparent calc(var(--r) + 60px));
-  mask:radial-gradient(circle at var(--x) var(--y), transparent calc(var(--r) - 90px), #000 calc(var(--r) - 18px), rgb(0 0 0 / .4) var(--r), transparent calc(var(--r) + 60px)); }
-#wave.go { animation:wave 2.2s cubic-bezier(.25,.6,.3,1) forwards; }
-@keyframes wave { 0% { --r:0px; opacity:1; } 70% { opacity:.8; } 100% { --r:var(--end); opacity:0; } }
+  /* un disco di puntini, più acceso sul bordo, che si allarga fino a coprire lo schermo e poi torna indietro */
+  --m:radial-gradient(circle at var(--x) var(--y), rgb(0 0 0 / .3) calc(var(--r) - 220px), #000 calc(var(--r) - 40px), transparent calc(var(--r) + 60px));
+  -webkit-mask:var(--m); mask:var(--m); }
+#wave.go { animation:wave 3.4s cubic-bezier(.45,0,.35,1) forwards; }
+@keyframes wave { 0% { --r:0px; opacity:0; } 8% { opacity:1; } 48% { --r:var(--end); opacity:1; } 100% { --r:0px; opacity:0; } }
 @media (prefers-reduced-motion:reduce) { .node.joined .art, .halo { animation:none; } #wave { display:none; } }
 .node b { display:block; font:400 21px/1 var(--serif); letter-spacing:-.01em; }
 .node.sel b, .node:hover b { font-style:italic; }
@@ -849,7 +853,7 @@ function wave(id) {
   const r = a.getBoundingClientRect(), w = $('wave'), x = r.left + r.width / 2, y = r.top + r.height / 2;
   w.style.setProperty('--x', x + 'px');
   w.style.setProperty('--y', y + 'px');
-  w.style.setProperty('--end', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 120 + 'px');
+  w.style.setProperty('--end', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 260 + 'px');
   w.classList.remove('go');
   void w.offsetWidth;
   w.classList.add('go');
@@ -876,14 +880,22 @@ function attach(list, starts = seeds) {
   }
   return out;
 }
+// le copertine scaricate prima di mostrare l'albero; chi non risponde in tempo non blocca gli altri
+function covers(list) {
+  const one = src => new Promise(ok => { const i = new Image(); i.onload = i.onerror = ok; i.src = src; setTimeout(ok, 6000); });
+  return Promise.all(list.filter(n => n.cover).map(n => one(sized(n.cover, 300))));
+}
 // ogni crescita ferma quella prima; "grown" cambia solo quando arriva in fondo
 async function growing(list, opts, set) {
   const me = ++turn;
   say('…');
   try {
+    // niente bozze: l'albero nuovo compare tutto insieme, con le copertine già caricate
     const r = await Engine.grow(list, { ...opts, no: no.map(x => x.dz), want: wish(),
-      say: (step, a, b) => { if (me === turn) say(STEPS[step](a, b)); },
-      sketch: list => { if (me === turn) set(list, true); } });
+      say: (step, a, b) => { if (me === turn) say(STEPS[step](a, b)); } });
+    if (me !== turn) return;
+    say('loading covers');
+    await covers(r.nodes);
     if (me !== turn) return;
     const from = digging;
     digging = null;

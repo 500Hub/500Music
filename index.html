@@ -72,26 +72,25 @@ a { color:inherit; text-underline-offset:3px; }
 .node:hover .art { transform:scale(1.05); }
 .node.sel .art { transform:scale(1.14); }
 /* gli elementi della collection hanno un alone di puntini che gira piano; chi entra adesso si accende con un'onda */
-@property --spin { syntax:'<angle>'; inherits:false; initial-value:0deg; }
 .node.mine .art { box-shadow:0 0 0 1.5px var(--ink), 0 0 22px 1px rgb(var(--tint, 170 200 255) / .2); }
 .node.mine b { text-shadow:0 0 18px rgb(var(--tint, 170 200 255) / .4); }
 /* l'alone sta in uno strato sotto tutto: copertine, linee e testi gli passano sopra */
 .halos { position:absolute; inset:0; pointer-events:none; }
-/* discreto: puntini del colore della copertina che escono dai bordi a ondate, ora da un lato ora da un altro, con delle pause */
-@property --a { syntax:'<number>'; inherits:false; initial-value:0; }
-@property --b { syntax:'<number>'; inherits:false; initial-value:0; }
-.halo { position:absolute; left:-110px; top:-110px; width:220px; height:220px;
+/* discreto: quattro ciuffi di puntini del colore della copertina, uno per lato. Ognuno ogni tanto esce dal bordo e svanisce, coi suoi tempi.
+   Si muovono solo opacità e posizione: animare la maschera rallentava tutta la pagina */
+.halo { position:absolute; left:0; top:0; width:0; height:0; animation:appear 1.4s ease-out backwards; transition:opacity .35s; }
+.halo i { position:absolute; left:-60px; top:-60px; width:120px; height:120px; opacity:0; will-change:opacity, transform;
   background:radial-gradient(circle, rgb(var(--tint, 205 222 255)) 0 1.2px, transparent 1.7px) 0 0 / 8px 8px;
-  --m:radial-gradient(58px circle at calc(50% + 56px * cos(var(--spin))) calc(50% + 56px * sin(var(--spin))), rgb(0 0 0 / var(--a)) 30%, transparent),
-    radial-gradient(50px circle at calc(50% + 58px * cos(140deg - var(--spin) * 2)) calc(50% + 58px * sin(140deg - var(--spin) * 2)), rgb(0 0 0 / var(--b)) 30%, transparent);
-  -webkit-mask:var(--m); mask:var(--m);
-  animation:spin 31s linear infinite, breathe-a 7s ease-in-out infinite, breathe-b 11s ease-in-out infinite, appear 1.4s ease-out backwards; transition:opacity .35s; }
-@keyframes spin { to { --spin:360deg; } }
-@keyframes breathe-a { 0%, 18% { --a:0; } 50% { --a:.9; } 82%, 100% { --a:0; } }
-@keyframes breathe-b { 0%, 35% { --b:0; } 62% { --b:.75; } 90%, 100% { --b:0; } }
+  -webkit-mask:radial-gradient(closest-side, #000 25%, transparent); mask:radial-gradient(closest-side, #000 25%, transparent);
+  animation:puff var(--t, 8s) ease-in-out var(--d, 0s) infinite; }
+@keyframes puff {
+  0%, 30% { opacity:0; transform:translate(calc(var(--x) * 34px), calc(var(--y) * 34px)) scale(.8); }
+  55% { opacity:.85; }
+  85%, 100% { opacity:0; transform:translate(calc(var(--x) * 66px), calc(var(--y) * 66px)); }
+}
 /* col mouse su un elemento, anche gli aloni degli altri si attenuano */
 #tree.tracing .halo:not(.lit) { opacity:.22; }
-@keyframes appear { from { opacity:0; transform:scale(.88); } to { opacity:1; transform:none; } }
+@keyframes appear { from { opacity:0; } to { opacity:1; } }
 .node.joined .art { animation:join 1.8s cubic-bezier(.2,.7,.2,1); }
 @keyframes join {
   0% { filter:brightness(1.7); }
@@ -99,7 +98,7 @@ a { color:inherit; text-underline-offset:3px; }
 }
 /* a ricerca finita, un solo anello di puntini parte dall'elemento e attraversa lo sfondo: lo disegna wave() su una tela */
 #wave { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; }
-@media (prefers-reduced-motion:reduce) { .node.joined .art, .halo { animation:none; } #wave { display:none; } }
+@media (prefers-reduced-motion:reduce) { .node.joined .art, .halo { animation:none; } .halo i { opacity:.45; transform:translate(calc(var(--x) * 48px), calc(var(--y) * 48px)); } #wave { display:none; } }
 .node b { display:block; font:400 21px/1 var(--serif); letter-spacing:-.01em; }
 .node.sel b, .node:hover b { font-style:italic; }
 .node small { display:block; color:var(--soft); margin:5px 0; }
@@ -615,7 +614,11 @@ function fill(e, n) {
   e.box.classList.toggle('mine', known(n));
   if (known(n) && !e.halo) {
     e.halo = halos.appendChild(el('i', '', 'halo'));
-    e.halo.style.animationDelay = `${-Math.random() * 31}s, ${-Math.random() * 7}s, ${-Math.random() * 11}s, 0s`;   // ognuno col suo tempo
+    // un ciuffo per lato, ognuno col suo tempo: così non escono mai tutti insieme
+    for (const [x, y] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+      const t = 7 + Math.random() * 7, p = e.halo.appendChild(el('i'));
+      p.style.cssText = `--x:${x + (Math.random() - .5) * .7}; --y:${y + (Math.random() - .5) * .7}; --t:${t.toFixed(1)}s; --d:${(-Math.random() * t).toFixed(1)}s`;
+    }
     setAt(e);
   }
   if (known(n)) tintOf(n).then(t => { for (const x of [e.halo, e.box]) x?.style.setProperty('--tint', t || ''); if (!t) for (const x of [e.halo, e.box]) x?.style.removeProperty('--tint'); });
@@ -658,7 +661,7 @@ function fill(e, n) {
 }
 function setAt(e) {
   e.box.style.transform = `translate(${e.x}px, ${e.y}px) translateY(-50%)`;
-  if (e.halo) e.halo.style.translate = `${e.x + 48}px ${e.y}px`;
+  if (e.halo) e.halo.style.transform = `translate(${e.x + 48}px, ${e.y}px)`;
   const a = e.up && els.get(e.up);
   if (!a) return;
   const x1 = a.x + 296, x2 = e.x - 9, m = (x1 + x2) / 2, d = `M${x1} ${a.y}C${m} ${a.y} ${m} ${e.y} ${x2} ${e.y}`;

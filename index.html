@@ -383,7 +383,8 @@ try {
 <script>
 const $ = id => document.getElementById(id);
 const { norm, bare } = Engine;
-const COL = 350, ROW = 126, PAD = 80, TOP = 150;
+// tutto sta su una griglia di 4.5 px (quella dei puntini): i centri delle copertine cadono su multipli di 9
+const COL = 351, ROW = 126, PAD = 84, TOP = 150;
 
 /* ---------- la collection aperta: gli album da cui parti e gli artisti che non vuoi ---------- */
 let seeds = [], no = [], nodes = [], sel = null, allDisco = false, linked = false;
@@ -585,7 +586,7 @@ function layout() {
     deepest = Math.max(deepest, d);
     const ys = (under.get(n.id) || []).filter(k => !placed.has(k.id)).map(k => place(k, d + 1, n.id));
     const y = !ys.length ? TOP + row++ * ROW : on ? ys[0] : (ys[0] + ys.at(-1)) / 2;
-    pos[n.id] = { x: PAD / 2 + d * COL, y, up };
+    pos[n.id] = { x: PAD / 2 + d * COL, y: Math.round(y / 9) * 9, up };
     return y;
   };
   for (const [kind, name, hint] of LANES) {
@@ -650,11 +651,11 @@ function fill(e, n) {
 // distanza e misura dei puntini: le stesse in tutto il sito (l'onda usa una griglia di passo doppio)
 const DOT_GAP = 4.5, DOT = 1;
 // il bordo di puntini, coi valori regolati nel laboratorio delle animazioni: per cambiarlo basta toccare questi
-const HALO = { rings: 4, ringGrow: 1, dotGrow: 1, thr: .3, irr: 1, holes: .45, holeSize: 1, holeSpeed: 1.2, speed: 1, curve: 1, breath: .2, breathSpeed: .6,
+const HALO = { rings: 4, dotGrow: 1, thr: .3, irr: 1, holes: .45, holeSize: 1, holeSpeed: 1.2, speed: 1, curve: 1, breath: .2, breathSpeed: .6,
   push: 1, rise: 400, decay: 600, o0: .3, o1: .2, oOut: 1, exag: .4 };
 const seenHalo = new IntersectionObserver(list => { for (const x of list) { x.target.seen = x.isIntersecting; if (x.isIntersecting && still.matches) x.target.paint(); } });
 function haloCanvas(e, round) {
-  const c = el('canvas'), k = Math.min(2, devicePixelRatio || 1), h = 51, r = round ? h : 5, side = 2 * (h - r), pts = [];
+  const c = el('canvas'), k = Math.min(2, devicePixelRatio || 1), h = 11 * DOT_GAP, r = round ? h : DOT_GAP, side = 2 * (h - r), pts = [];
   c.width = c.height = 200 * k;
   // i punti di ogni fila (quadrato dagli angoli appena tondi, o cerchio per gli artisti), ognuno con la sua direzione verso fuori.
   // Sui lati stessa distanza a ogni fila; sugli angoli la fila esterna è più lunga, quindi ha più puntini
@@ -662,8 +663,9 @@ function haloCanvas(e, round) {
     const one = [], arc = (r + j * DOT_GAP) * Math.PI / 2;
     if (round) for (let i = 0, n = Math.max(4, Math.round(4 * arc / DOT_GAP)); i < n; i++) { const a = i / n * 6.2832; one.push([Math.cos(a) * h, Math.sin(a) * h, Math.cos(a), Math.sin(a)]); }
     else {
-      for (let i = 0, n = Math.max(1, Math.round(side / DOT_GAP)); i < n; i++) one.push([-h + r + (i + .5) / n * side, -h, 0, -1]);
-      for (let i = 0, n = Math.max(1, Math.round(arc / DOT_GAP)); i < n; i++) { const a = (i + .5) / n * Math.PI / 2, nx = Math.sin(a), ny = -Math.cos(a); one.push([h - r + nx * r, -h + r + ny * r, nx, ny]); }
+      // i puntini dei lati cadono sulla griglia, estremi compresi; quelli dell'angolo riempiono l'arco in mezzo
+      for (let i = 0, n = Math.round(side / DOT_GAP); i <= n; i++) one.push([-h + r + i * DOT_GAP, -h, 0, -1]);
+      for (let i = 0, n = Math.max(0, Math.round(arc / DOT_GAP) - 1); i < n; i++) { const a = (i + 1) / (n + 1) * Math.PI / 2, nx = Math.sin(a), ny = -Math.cos(a); one.push([h - r + nx * r, -h + r + ny * r, nx, ny]); }
     }
     for (let q = 0; q < (round ? 1 : 4); q++) for (let [x, y, nx, ny] of one) {
       for (let t = 0; t < q; t++) [x, y, nx, ny] = [-y, x, -ny, nx];   // gli altri tre lati sono il primo girato
@@ -696,7 +698,7 @@ function paintHalo(e, now) {
     }
     const v = (j === 0 ? H.o0 + (1 - H.o0) * a : j === 1 ? H.o1 + .45 * a : Math.min(1, Math.max(0, a * 2.2 - (j - 2))) * (j === 2 ? H.oOut : H.oOut * .63)) * keep;
     if (v < .02) continue;
-    const out = j * (DOT_GAP + H.ringGrow * a), rad = DOT + a * H.dotGrow * H.exag;
+    const out = j * DOT_GAP, rad = DOT + a * H.dotGrow * H.exag;
     g.globalAlpha = v;
     g.beginPath();
     g.arc(x + nx * out, y + ny * out, rad, 0, 6.2832);
@@ -937,26 +939,32 @@ async function wave(id) {
   const me = wave.run = (wave.run || 0) + 1, tint = (await tintOf(n) || '205 222 255').split(' ').map(Number);
   if (me !== wave.run) return;
   const c = $('wave'), g = c.getContext('2d'), W = innerWidth, H = innerHeight, k = W * H > 2.2e6 ? .75 : 1;   // puntini morbidi: non serve la risoluzione piena
-  const r = a.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
+  // la griglia dell'onda è quella dei bordi, un puntino sì e uno no: stessa origine dell'albero e stesso zoom, così combaciano
+  const box = tree.getBoundingClientRect(), zoom = box.width / tree.offsetWidth || 1, STEP = DOT_GAP * 2 * zoom * (zoom < .7 ? 2 : 1);
+  const at = els.get(id), x0 = box.left + (at.x + 48) * zoom, y0 = box.top + at.y * zoom;   // il centro della copertina, che è un punto della griglia
+  const ox = (box.left % STEP + STEP) % STEP - STEP, oy = (box.top % STEP + STEP) % STEP - STEP;
   if (c.width !== Math.round(W * k) || c.height !== Math.round(H * k)) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
-  const STEP = 9, THICK = 560, TAIL = 620, MS = 1700, PUSH = 1.7, far = Math.hypot(Math.max(x0, W - x0), Math.max(y0, H - y0)) * 1.22 + TAIL * .7;
+  const THICK = 560, TAIL = 620, MS = 2300, far = Math.hypot(Math.max(x0, W - x0), Math.max(y0, H - y0)) * 1.22 + TAIL * .7;
   // di ogni puntino distanza e direzione si calcolano una volta sola
-  const cols = Math.ceil(W / STEP), rows = Math.ceil(H / STEP), N = cols * rows, D = new Float32Array(N), A = new Uint16Array(N), TURN = 720;
+  const cols = Math.ceil((W - ox) / STEP) + 1, rows = Math.ceil((H - oy) / STEP) + 1, N = cols * rows, D = new Float32Array(N), A = new Uint16Array(N), TURN = 720;
   for (let j = 0, i = 0; j < rows; j++) for (let q = 0; q < cols; q++, i++) {
-    const dx = q * STEP + STEP / 2 - x0, dy = j * STEP + STEP / 2 - y0;
+    const dx = ox + q * STEP - x0, dy = oy + j * STEP - y0;
     D[i] = Math.hypot(dx, dy);
     A[i] = Math.floor((Math.atan2(dy, dx) / 6.2832 + .5) * TURN) % TURN;
   }
   // le gobbe del bordo: poche onde larghe, con fasi a caso
   const bumps = [[2, .16], [3, .12], [5, .07], [7, .04]].map(([n, amp]) => ({ n, amp, at: Math.random() * 6.283, turn: (Math.random() - .5) * 2.4 }));
+  // "carica e parte": il fronte prima si ritrae un attimo (sotto zero non si vede), poi scatta. Curva cubic-bezier(.6, -.28, .74, .05) scelta nel laboratorio
+  const bez = (x1, y1, x2, y2) => x => { let lo = 0, hi = 1, u = x; for (let i = 0; i < 20; i++) { u = (lo + hi) / 2; 3 * u * (1 - u) ** 2 * x1 + 3 * u * u * (1 - u) * x2 + u ** 3 < x ? lo = u : hi = u; } return 3 * u * (1 - u) ** 2 * y1 + 3 * u * u * (1 - u) * y2 + u ** 3; };
+  const ease = bez(.6, -.28, .74, .05), go = t => Math.max(0, ease(t));
   // quando il fronte passa su un elemento della collection, il suo bordo di puntini si gonfia
-  for (const e of els.values()) if (e.halo) { const b = e.halo.getBoundingClientRect(), d = Math.hypot(b.left - x0, b.top - y0) / far; e.kick = performance.now() + (d >= 1 ? 0 : MS * (1 - (1 - d) ** (1 / PUSH))); }
+  for (const e of els.values()) if (e.halo) { const b = e.halo.getBoundingClientRect(), d = Math.hypot(b.left - x0, b.top - y0) / far; let t = 0; while (t < 1 && go(t) < d) t += .01; e.kick = performance.now() + MS * t; }
   // tanti livelli di luce, così la sfumatura non fa scalini; i puntini dello stesso livello si disegnano in un colpo solo
   const LEVELS = 32, edge = new Float32Array(TURN), bins = Array.from({ length: LEVELS }, () => []), t0 = performance.now();
   const inks = bins.map((_, l) => { const f = l / (LEVELS - 1); return `rgb(${tint.map(v => Math.round(v + (255 - v) * f ** 3 * .75)).join(' ')})`; });
   (function frame(now) {
     if (me !== wave.run) return;
-    const t = Math.min(1, (now - t0) / MS), R = far * (1 - (1 - t) ** PUSH), sec = (now - t0) / 1000;
+    const t = Math.min(1, (now - t0) / MS), R = far * go(t), sec = (now - t0) / 1000;
     g.setTransform(k, 0, 0, k, 0, 0);
     g.clearRect(0, 0, W, H);
     if (t >= 1) return;
@@ -980,7 +988,7 @@ async function wave(id) {
       // tondi solo i più accesi: gli altri sono così piccoli che un quadratino è uguale e costa molto meno
       const round = rad > 2, side = rad * 1.75;
       for (const i of list) {
-        const x = (i % cols) * STEP + STEP / 2, y = Math.floor(i / cols) * STEP + STEP / 2;
+        const x = ox + (i % cols) * STEP, y = oy + Math.floor(i / cols) * STEP;
         if (round) { g.moveTo(x + rad, y); g.arc(x, y, rad, 0, 6.2832); } else g.rect(x - side / 2, y - side / 2, side, side);
       }
       g.fill();

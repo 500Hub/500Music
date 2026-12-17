@@ -940,19 +940,34 @@ async function wave(id) {
   const me = wave.run = (wave.run || 0) + 1, tint = (await tintOf(n) || '205 222 255').split(' ').map(Number);
   if (me !== wave.run) return;
   const c = $('wave'), g = c.getContext('2d'), W = innerWidth, H = innerHeight, k = W * H > 2.2e6 ? .75 : 1;   // puntini morbidi: non serve la risoluzione piena
-  // la griglia dell'onda è quella dei bordi, un puntino sì e uno no: stessa origine dell'albero e stesso zoom, così combaciano
-  const box = tree.getBoundingClientRect(), zoom = box.width / tree.offsetWidth || 1, STEP = DOT_GAP * 2 * zoom * (zoom < .7 ? 2 : 1);
-  const at = els.get(id), x0 = box.left + (at.x + 48) * zoom, y0 = box.top + at.y * zoom;   // il centro della copertina, che è un punto della griglia
-  const ox = (box.left % STEP + STEP) % STEP - STEP, oy = (box.top % STEP + STEP) % STEP - STEP;
   if (c.width !== Math.round(W * k) || c.height !== Math.round(H * k)) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
-  const THICK = 560, TAIL = 620, MS = WAVE_MS, far = Math.hypot(Math.max(x0, W - x0), Math.max(y0, H - y0)) * 1.22 + TAIL * .7;
-  // di ogni puntino distanza e direzione si calcolano una volta sola
-  const cols = Math.ceil((W - ox) / STEP) + 1, rows = Math.ceil((H - oy) / STEP) + 1, N = cols * rows, D = new Float32Array(N), A = new Uint16Array(N), TURN = 720;
-  for (let j = 0, i = 0; j < rows; j++) for (let q = 0; q < cols; q++, i++) {
-    const dx = ox + q * STEP - x0, dy = oy + j * STEP - y0;
-    D[i] = Math.hypot(dx, dy);
-    A[i] = Math.floor((Math.atan2(dy, dx) / 6.2832 + .5) * TURN) % TURN;
-  }
+  // La griglia dell'onda è quella dei bordi, un puntino sì e uno no: stessa origine dell'albero e stesso zoom, così combaciano.
+  // Il centro è la copertina, che è un punto della griglia. Se l'albero si sposta o si ridisegna, l'onda la segue: place() rifà i conti
+  const TURN = 720;
+  let STEP, x0, y0, ox, oy, cols, rows, N = 0, D, A, was = '';
+  const place = () => {
+    const at = els.get(id), box = tree.getBoundingClientRect(), zoom = box.width / tree.offsetWidth || 1;
+    if (!at) return;
+    const key = [box.left, box.top, zoom, at.x, at.y].map(v => v.toFixed(1)).join();
+    if (key === was) return;
+    was = key;
+    STEP = DOT_GAP * 2 * zoom * (zoom < .7 ? 2 : 1);
+    x0 = box.left + (at.x + 48) * zoom; y0 = box.top + at.y * zoom;
+    ox = (box.left % STEP + STEP) % STEP - STEP; oy = (box.top % STEP + STEP) % STEP - STEP;
+    cols = Math.ceil((W - ox) / STEP) + 1; rows = Math.ceil((H - oy) / STEP) + 1;
+    if (cols * rows > N) { D = new Float32Array(cols * rows); A = new Uint16Array(cols * rows); }
+    N = cols * rows;
+    // di ogni puntino distanza e direzione dal centro
+    for (let j = 0, i = 0; j < rows; j++) for (let q = 0; q < cols; q++, i++) {
+      const dx = ox + q * STEP - x0, dy = oy + j * STEP - y0;
+      D[i] = Math.hypot(dx, dy);
+      A[i] = Math.floor((Math.atan2(dy, dx) / 6.2832 + .5) * TURN) % TURN;
+    }
+  };
+  place();
+  if (!N) return;
+  // quanta strada deve fare: fino all'angolo più lontano, da qualunque punto dello schermo parta
+  const THICK = 560, TAIL = 620, MS = WAVE_MS, far = Math.hypot(Math.max(x0, W - x0, W / 2), Math.max(y0, H - y0, H / 2)) * 1.22 + TAIL * .7;
   // le gobbe del bordo: poche onde larghe, con fasi a caso
   const bumps = [[2, .16], [3, .12], [5, .07], [7, .04]].map(([n, amp]) => ({ n, amp, at: Math.random() * 6.283, turn: (Math.random() - .5) * 2.4 }));
   // "carica e parte", in tre tempi che si vedono: il fronte esce un poco, rientra quasi fino alla copertina, poi scatta e attraversa tutto
@@ -969,6 +984,7 @@ async function wave(id) {
     g.setTransform(k, 0, 0, k, 0, 0);
     g.clearRect(0, 0, W, H);
     if (t >= 1) return;
+    place();
     for (let i = 0; i < TURN; i++) { const th = (i / TURN - .5) * 6.2832; let e = 1; for (const b of bumps) e += b.amp * Math.sin(b.n * th + b.at + b.turn * sec); edge[i] = R * e; }
     for (const b of bins) b.length = 0;
     // vicino alla copertina il fronte è sottile: si allarga mentre si allontana

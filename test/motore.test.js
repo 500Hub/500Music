@@ -102,3 +102,26 @@ test('readPage su una pagina vuota o senza riquadri non si rompe', () => {
   const d = copia(Engine.readPage(''));
   assert.deepEqual(d, { box: {}, score: null, reviews: [], genres: [] });
 });
+
+/* ---------- partenze che non sono album: generi ---------- */
+test('genre: un genere di partenza ha un numero finto, negativo e sempre lo stesso', () => {
+  const a = Engine.genre('dark ambient'), b = Engine.genre('Dark Ambient');
+  assert.equal(a.kind, 'genre');
+  assert.equal(a.genre, 'Dark Ambient');
+  assert.equal(a.dz, b.dz);
+  assert.ok(a.dz < 0);
+  assert.notEqual(Engine.genre('Plugg').dz, a.dz);
+});
+
+/* ---------- filtri di una ricerca nuova ---------- */
+test('fitsAlbum: voto minimo e decennio, con l\'anno di Wikipedia', () => {
+  const w = { decades: ['199'], min: 80 };
+  assert.equal(Engine.fitsAlbum(w, { dz: 1, wikiYear: '1997', score: { value: 85, of: 4 } }), true);
+  assert.equal(Engine.fitsAlbum(w, { dz: 1, wikiYear: '2004', score: { value: 85, of: 4 } }), false);
+  assert.equal(Engine.fitsAlbum(w, { dz: 1, wikiYear: '1997', score: { value: 70, of: 4 } }), false);
+  // una recensione sola non fa media
+  assert.equal(Engine.fitsAlbum(w, { dz: 1, wikiYear: '1997', score: { value: 90, of: 1 } }), false);
+  // senza anno sicuro il decennio non si può dire
+  assert.equal(Engine.fitsAlbum({ decades: ['199'] }, { dz: 1, date: '1995-01-01' }), false);
+  assert.equal(Engine.fitsAlbum(null, { dz: 1 }), true);
+});

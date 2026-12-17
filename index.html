@@ -749,7 +749,7 @@ function leave(e, falls) {
   setTimeout(() => e.box.remove(), ms + late + 30);
 }
 // l'elemento scelto si fa spazio: i vicini si scostano, di più i più vicini. Sempre a passi di 9, così restano sulla griglia dei puntini
-const AWAY = [[200, 27], [330, 18], [520, 9]], AWAY_MS = 620, inOut = k => k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
+const AWAY = [[200, 27], [330, 18], [520, 9]], AWAY_MS = 300, quick = k => 1 - (1 - k) ** 3;
 function draw(falls = false, chosen = false) {
   const { pos, lanes, w, h } = layout(), first = !els.size, mid = pos[sel];
   // il nome di ogni riga, a sinistra sopra il suo inizio
@@ -801,8 +801,8 @@ function draw(falls = false, chosen = false) {
   // lo spazio si restringe solo a movimento finito, così la pagina non salta
   const size = (w, h) => { tree.style.width = w + 'px'; tree.style.height = h + 'px'; fit(); };
   size(Math.max(w, tree.offsetWidth), Math.max(h, tree.offsetHeight));
-  // dopo un clic il movimento parte piano e arriva piano; quando l'albero cresce resta quello di prima, che frena soltanto
-  if (chosen) settle(AWAY_MS, 0, () => size(w, h), inOut); else settle(680, falls && gone ? 380 : 0, () => size(w, h));
+  // dopo un clic il movimento è breve e parte subito, frenando solo alla fine
+  if (chosen) settle(AWAY_MS, 0, () => size(w, h), quick); else settle(680, falls && gone ? 380 : 0, () => size(w, h));
   signs();
   menus();
   dug();

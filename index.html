@@ -96,22 +96,28 @@ a { color:inherit; text-underline-offset:3px; }
   0% { filter:brightness(1.7); }
   100% { filter:none; }
 }
-/* a ricerca finita, un bagliore morbido parte dall'elemento e riempie lo sfondo: una trama fitta di puntini
-   sopra una luce che cambia colore piano, attraversata da una banda più chiara. Niente bordi netti */
+/* a ricerca finita, una sola onda: parte dall'elemento, si allarga su tutto lo sfondo e poi si richiude portandosi via i puntini.
+   Dentro, anelli che viaggiano verso l'esterno fanno pulsare colore e luce dei puntini */
 @property --r { syntax:'<length>'; inherits:false; initial-value:0px; }
 @property --h { syntax:'<number>'; inherits:false; initial-value:228; }
-@property --b { syntax:'<percentage>'; inherits:false; initial-value:-40%; }
+@property --ph { syntax:'<length>'; inherits:false; initial-value:0px; }
 #wave { position:fixed; inset:0; pointer-events:none; opacity:0;
   background:
-    radial-gradient(circle, rgb(255 255 255 / .34) 0 .8px, transparent 1.3px) 0 0 / 5px 5px,
-    radial-gradient(circle at var(--x) var(--y), hsl(var(--h) 90% 58% / .62), hsl(calc(var(--h) + 24) 85% 42% / .34) 45%, transparent 100%);
-  --m:radial-gradient(circle at var(--x) var(--y), #000, rgb(0 0 0 / .75) calc(var(--r) * .5), transparent var(--r)),
-    linear-gradient(118deg, rgb(0 0 0 / .5) calc(var(--b) - 45%), #000 var(--b), rgb(0 0 0 / .5) calc(var(--b) + 45%));
+    radial-gradient(circle, hsl(var(--h) 100% 88% / .95) 0 1.5px, transparent 2px) 0 0 / 9px 9px,
+    radial-gradient(circle at var(--x) var(--y), hsl(var(--h) 95% 60% / .5), hsl(calc(var(--h) + 30) 90% 45% / .3) 50%, hsl(calc(var(--h) + 60) 90% 40% / .12) 100%);
+  --m:radial-gradient(circle at var(--x) var(--y), rgb(0 0 0 / .8) calc(var(--r) - 260px), #000 calc(var(--r) - 60px), transparent var(--r)),
+    repeating-radial-gradient(circle at var(--x) var(--y), rgb(0 0 0 / .12) var(--ph), #000 calc(var(--ph) + 120px), rgb(0 0 0 / .12) calc(var(--ph) + 280px));
   -webkit-mask:var(--m); -webkit-mask-composite:source-in; mask:var(--m); mask-composite:intersect; }
-#wave.go { animation:wave-size 6s cubic-bezier(.2,.7,.2,1) forwards, wave-light 6s linear forwards, wave-fade 6s ease-in-out forwards; }
-@keyframes wave-size { 0% { --r:0px; } 45%, 100% { --r:var(--end); } }
-@keyframes wave-light { 0% { --h:228; --b:-40%; } 100% { --h:-132; --b:150%; } }
-@keyframes wave-fade { 0% { opacity:0; } 10%, 62% { opacity:1; } 100% { opacity:0; } }
+#wave.go { animation:wave-size 5.4s forwards, wave-light 5.4s linear forwards, wave-ring 1.25s linear infinite, wave-fade 5.4s linear forwards; }
+@keyframes wave-size {
+  0% { --r:0px; animation-timing-function:cubic-bezier(.2,.7,.25,1); }
+  42% { --r:var(--end); }
+  56% { --r:var(--end); animation-timing-function:cubic-bezier(.6,0,.8,.4); }
+  100% { --r:0px; }
+}
+@keyframes wave-light { 0% { --h:228; } 100% { --h:-60; } }
+@keyframes wave-ring { to { --ph:280px; } }
+@keyframes wave-fade { 0% { opacity:0; } 4%, 94% { opacity:1; } 100% { opacity:0; } }
 @media (prefers-reduced-motion:reduce) { .node.joined .art, .halo { animation:none; } #wave { display:none; } }
 .node b { display:block; font:400 21px/1 var(--serif); letter-spacing:-.01em; }
 .node.sel b, .node:hover b { font-style:italic; }
@@ -860,10 +866,12 @@ function wave(id) {
   const r = a.getBoundingClientRect(), w = $('wave'), x = r.left + r.width / 2, y = r.top + r.height / 2;
   w.style.setProperty('--x', x + 'px');
   w.style.setProperty('--y', y + 'px');
-  w.style.setProperty('--end', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) * 1.5 + 'px');
+  w.style.setProperty('--end', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 300 + 'px');
   w.classList.remove('go');
   void w.offsetWidth;
   w.classList.add('go');
+  clearTimeout(wave.end);
+  wave.end = setTimeout(() => w.classList.remove('go'), 5600);   // gli anelli non girano a vuoto
 }
 // l'elemento da cui sta crescendo una ricerca: sotto c'è scritto finché non ha finito
 let digging = null;

@@ -53,17 +53,20 @@ a { color:inherit; text-underline-offset:3px; }
 .node { position:absolute; left:0; top:0; width:288px; transition:opacity .35s; }
 .node.sel { z-index:2; }
 /* le tre righe: un'etichetta piccola e una linea che sfuma, niente scatole */
-.lane { position:absolute; left:0; top:0; display:flex; align-items:baseline; gap:14px; width:1100px; pointer-events:none; transition:transform .68s cubic-bezier(.2,.7,.2,1); }
+.lane { position:absolute; left:0; top:0; display:flex; align-items:baseline; gap:14px; width:1100px; max-width:none; pointer-events:none; transition:transform .68s cubic-bezier(.2,.7,.2,1); }
 .lane b { font-family:var(--wide); font-stretch:125%; font-size:11px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--soft); }
 .lane small { font-family:var(--wide); font-stretch:125%; font-size:11px; color:var(--line); }
-.lane::after { content:''; flex:1; height:1px; align-self:center; background:linear-gradient(90deg, rgb(102 114 134 / .55), transparent); }
+.lane::after { content:''; order:1; flex:1; height:1px; align-self:center; background:linear-gradient(90deg, rgb(102 114 134 / .55), rgb(102 114 134 / .18)); }
+/* la freccia in fondo alla riga: la chiude e la riapre */
+.lane .fold { order:2; pointer-events:auto; width:26px; height:26px; display:grid; place-items:center; color:var(--soft); transition:color .2s; }
+.lane .fold::before { content:''; width:7px; height:7px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg); transition:transform .35s cubic-bezier(.3,0,.1,1); }
+.lane.shut .fold::before { transform:rotate(-45deg); }
+.lane .fold:hover { color:var(--ink); }
 /* finché l'album non è scelto c'è solo il nome dell'artista */
 .node.draft { opacity:.55; pointer-events:none; }
 /* sotto l'elemento da cui parte una ricerca, finché non ha finito */
-.node .digging { position:absolute; left:0; top:calc(100% + 14px); display:flex; align-items:center; gap:7px; white-space:nowrap; font-family:var(--wide); font-stretch:125%; font-size:11px; color:var(--ink); pointer-events:none; }
-.node .digging::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--ink); animation:pulse 1.1s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity:.2; transform:scale(.6); } }
-@media (prefers-reduced-motion:reduce) { .node .digging::before { animation:none; } }
+.node .digging { display:flex; margin-top:5px; align-items:center; gap:7px; white-space:nowrap; font-family:var(--wide); font-stretch:125%; font-size:11px; color:var(--ink); pointer-events:none; }
+
 .go { display:grid; grid-template-columns:96px 1fr; gap:13px; align-items:center; width:100%; }
 .go .art { transition:transform .45s cubic-bezier(.2,.7,.2,1); transform-origin:right center; }
 .node:hover .art { transform:scale(1.05); }
@@ -72,24 +75,42 @@ a { color:inherit; text-underline-offset:3px; }
 @property --spin { syntax:'<angle>'; inherits:false; initial-value:0deg; }
 .node.mine .art { box-shadow:0 0 0 1.5px var(--ink), 0 0 26px 2px rgb(170 200 255 / .22); }
 .node.mine b { text-shadow:0 0 18px rgb(170 200 255 / .45); }
-.node.mine::before { content:''; position:absolute; left:-60px; top:50%; width:216px; height:216px; margin-top:-108px; pointer-events:none;
+/* l'alone sta in uno strato sotto tutto: copertine, linee e testi gli passano sopra */
+.halos { position:absolute; inset:0; pointer-events:none; }
+.halo { position:absolute; left:-130px; top:-130px; width:260px; height:260px;
   background:radial-gradient(circle, rgb(215 230 255) 0 1.5px, transparent 2px) 0 0 / 9px 9px;
-  -webkit-mask:radial-gradient(closest-side, #000 30%, rgb(0 0 0 / .5) 60%, transparent), conic-gradient(from var(--spin), rgb(0 0 0 / .15), #000 15%, rgb(0 0 0 / .15) 33%, #000 52%, rgb(0 0 0 / .15) 70%, #000 85%, rgb(0 0 0 / .15));
-  -webkit-mask-composite:source-in; mask-composite:intersect;
-  animation:spin 7s linear infinite; }
+  /* tre macchie che girano a velocità diverse: il bordo ondeggia invece di restare un cerchio */
+  --m:radial-gradient(84px circle at calc(50% + 24px * cos(var(--spin))) calc(50% + 18px * sin(var(--spin))), #000 50%, transparent),
+    radial-gradient(76px circle at calc(50% + 28px * cos(var(--spin) * 2 + 130deg)) calc(50% + 22px * sin(var(--spin) + 130deg)), #000 50%, transparent),
+    radial-gradient(70px circle at calc(50% + 30px * cos(var(--spin) + 250deg)) calc(50% + 26px * sin(var(--spin) * 3 + 250deg)), #000 50%, transparent);
+  -webkit-mask:var(--m); mask:var(--m);
+ }
 @keyframes spin { to { --spin:360deg; } }
-.node.joined::before { animation:spin 2.4s linear infinite, burst 1.9s cubic-bezier(.2,.7,.2,1); }
-@keyframes burst {
-  0% { transform:scale(.4); opacity:0; }
-  30% { transform:scale(1.35); opacity:1; filter:brightness(1.8); }
-  100% { transform:scale(1); opacity:1; }
-}
+/* l'alone compare piano, senza rimbalzi */
+.halo { animation:spin 9s linear infinite, appear 1.4s ease-out both; }
+@keyframes appear { from { opacity:0; transform:scale(.88); } to { opacity:1; transform:none; } }
 .node.joined .art { animation:join 1.8s cubic-bezier(.2,.7,.2,1); }
 @keyframes join {
   0% { filter:brightness(1.7); }
   100% { filter:none; }
 }
-@media (prefers-reduced-motion:reduce) { .node.joined .art, .node.mine::before { animation:none; } }
+/* a ricerca finita, un'onda di puntini attraversa tutto lo sfondo partendo dall'elemento */
+@property --r { syntax:'<length>'; inherits:false; initial-value:0px; }
+#wave { position:fixed; inset:0; pointer-events:none; opacity:0;
+  background:radial-gradient(circle, rgb(225 236 255) 0 1.7px, transparent 2.2px) 0 0 / 12px 12px, radial-gradient(circle at var(--x) var(--y), rgb(150 185 255 / .16), rgb(150 185 255 / .05) var(--r), transparent);
+  /* un disco di puntini, più acceso sul bordo: si allarga fino a riempire lo schermo, respira due volte e torna indietro */
+  --m:radial-gradient(circle at var(--x) var(--y), rgb(0 0 0 / .55) calc(var(--r) - 320px), #000 calc(var(--r) - 70px), #000 calc(var(--r) - 10px), transparent calc(var(--r) + 90px));
+  -webkit-mask:var(--m); mask:var(--m); }
+#wave.go { animation:wave 4.6s ease-in-out forwards; }
+@keyframes wave {
+  0% { --r:0px; opacity:0; }
+  6% { opacity:1; }
+  30% { --r:var(--end); }
+  45% { --r:calc(var(--end) * .72); }
+  60% { --r:var(--end); opacity:1; }
+  100% { --r:0px; opacity:0; }
+}
+@media (prefers-reduced-motion:reduce) { .node.joined .art, .halo { animation:none; } #wave { display:none; } }
 .node b { display:block; font:400 21px/1 var(--serif); letter-spacing:-.01em; }
 .node.sel b, .node:hover b { font-style:italic; }
 .node small { display:block; color:var(--soft); margin:5px 0; }
@@ -312,6 +333,7 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
 </head>
 <body>
 <img id="aura" alt="">
+<div id="wave"></div>
 <header id="bar" role="search">
   <a id="logo" href="./" aria-label="500Music, home">500Music</a>
   <button id="coll" aria-label="Collections" aria-expanded="false" aria-controls="colls" hidden><span></span></button>
@@ -425,7 +447,8 @@ function fillArt(box, n, size) {
   box.style.setProperty('--c', `hsl(${hue} 24% 26%)`);
   const picture = src => {
     const img = el('img');
-    img.alt = ''; img.loading = 'lazy'; img.draggable = false;
+    // già scaricate prima di mostrare l'albero: si disegnano subito, senza il riquadro vuoto
+    img.alt = ''; img.decoding = 'sync'; img.draggable = false;
     img.onerror = () => img.remove();
     img.src = sized(src, size);
     return img;
@@ -435,7 +458,8 @@ function fillArt(box, n, size) {
   box.replaceChildren(i);
   if (n.cover) box.append(picture(n.cover));
   // l'inizio della riga, o un elemento entrato nella collection con dig from here
-  if (known(n)) box.append(el('em', n.parent ? 'in collection' : 'start'));
+  // sulla foto di un artista niente scritte: basta l'alone
+  if (known(n) && n.kind !== 'artist') box.append(el('em', n.parent ? 'in collection' : 'start'));
   return box;
 }
 const art = (n, size) => fillArt(el('span', '', 'art' + (n.kind === 'artist' ? ' person' : '')), n, size);
@@ -514,6 +538,8 @@ const tree = $('tree'), NS = 'http://www.w3.org/2000/svg';
 const svg = document.createElementNS(NS, 'svg'), els = new Map();
 const still = matchMedia('(prefers-reduced-motion:reduce)');
 tree.append(svg);
+const halos = el('div', '', 'halos');
+tree.prepend(halos);
 
 // tre righe, una per tipo di partenza: musica, artisti, generi. Ognuna ha un solo inizio
 const LANES = [['album', 'music', 'press + new tree to start here'], ['artist', 'artists', 'click an artist\'s name to start here'], ['genre', 'genres', 'click a genre to start here']];
@@ -524,6 +550,15 @@ function topOf(n) {
 }
 const laneOf = n => kindOf(topOf(n));
 // con un filtro restano solo gli album giusti, attaccati al primo antenato rimasto
+// le righe chiuse con la freccia: restano chiuse anche alla prossima visita
+const shut = new Set(JSON.parse(localStorage.getItem('500music-chiuse') || '[]'));
+function flipLane(kind) {
+  if (!shut.delete(kind)) shut.add(kind);
+  localStorage.setItem('500music-chiuse', JSON.stringify([...shut]));
+  if (sel && laneOf(byId(sel) || {}) === kind && shut.has(kind)) sel = seeds.find(s => !shut.has(laneOf(s)))?.id || sel;
+  draw();   // chi esce svanisce, il resto scivola al suo posto
+  panel();
+}
 function layout() {
   const on = filtering(), under = new Map(), tops = [], pos = {}, shown = new Set(on ? nodes.filter(fits) : nodes), lanes = [];
   for (const n of shown) {
@@ -547,7 +582,8 @@ function layout() {
     const mine = tops.filter(n => laneOf(n) === kind);
     if (!mine.length && (on || !seeds.length)) continue;
     if (lanes.length) row += .9;
-    lanes.push({ name, hint: mine.length ? '' : hint, y: TOP + row * ROW - ROW / 2 - 22 });
+    lanes.push({ kind, name, hint: mine.length ? '' : hint, y: TOP + row * ROW - ROW / 2 - 22, shut: shut.has(kind) && !!mine.length });
+    if (shut.has(kind) && mine.length) { row -= .35; continue; }   // chiusa: resta solo il nome
     if (!mine.length) { row += .45; continue; }
     mine.forEach((n, i) => { if (i && !on) row += .5; place(n, 0, null); });
   }
@@ -558,18 +594,23 @@ function layout() {
 let joined = null;
 function fill(e, n) {
   e.box.classList.toggle('mine', known(n));
+  if (known(n) && !e.halo) { e.halo = halos.appendChild(el('i', '', 'halo')); setAt(e); }
+  if (!known(n) && e.halo) { e.halo.remove(); e.halo = null; }
   if (joined === n.id && known(n)) {
     joined = null;
     e.box.classList.remove('joined');
     void e.box.offsetWidth;
     e.box.classList.add('joined');
-    setTimeout(() => e.box.classList.remove('joined'), 1900);
+    e.halo?.classList.remove('joined');
+    void e.halo?.offsetWidth;
+    e.halo?.classList.add('joined');
+    setTimeout(() => { e.box.classList.remove('joined'); e.halo?.classList.remove('joined'); }, 1900);
   }
   const key = JSON.stringify([n.title, n.artist, n.year, n.genres, n.cover, n.score, known(n), n.draft, n.kind]);
   if (e.key === key) return;
   e.key = key;
-  const go = el('button', '', 'go'), txt = el('span');
-  const line = n.kind === 'artist' ? 'artist' : n.kind === 'genre' ? 'genre' : [n.artist, n.year, n.score && n.score.of !== 1 && n.score.value + '/100'].filter(Boolean).join(', ');
+  const go = el('button', '', 'go'), txt = el('span', '', 'txt');
+  const line = n.kind === 'artist' ? 'artist' : n.kind === 'genre' ? 'genre' : [n.artist, n.year].filter(Boolean).join(', ');
   // i generi sotto il nome: un clic su uno e diventa la partenza della riga dei generi
   const tags = el('p', '', 'genres');
   (n.kind === 'genre' ? [] : (n.genres || []).slice(0, 4)).forEach((g, i) => {
@@ -593,6 +634,7 @@ function fill(e, n) {
 }
 function setAt(e) {
   e.box.style.transform = `translate(${e.x}px, ${e.y}px) translateY(-50%)`;
+  if (e.halo) e.halo.style.translate = `${e.x + 48}px ${e.y}px`;
   const a = e.up && els.get(e.up);
   if (!a) return;
   const x1 = a.x + 296, x2 = e.x - 9, m = (x1 + x2) / 2, d = `M${x1} ${a.y}C${m} ${a.y} ${m} ${e.y} ${x2} ${e.y}`;
@@ -617,11 +659,12 @@ function settle(ms, delay, done) {
   })();
 }
 function leave(e, falls) {
-  e.base.remove();
-  e.trace.remove();
+  const parts = [e.halo, e.base, e.trace].filter(Boolean);
   e.box.inert = true;
-  if (still.matches || document.hidden) return e.box.remove();
-  const here = e.box.style.transform, late = falls ? Math.random() * 130 : 0, ms = falls ? 520 : 180;
+  if (still.matches || document.hidden) { parts.forEach(x => x.remove()); return e.box.remove(); }
+  const here = e.box.style.transform, late = falls ? Math.random() * 130 : 0, ms = falls ? 520 : 320;
+  // linee e alone svaniscono insieme alla copertina
+  for (const x of parts) { x.animate([{ opacity: getComputedStyle(x).opacity }, { opacity: 0 }], { duration: Math.min(ms, 320), delay: late, easing: 'ease-out', fill: 'forwards' }); setTimeout(() => x.remove(), ms + late + 30); }
   e.box.animate([{ transform: here, opacity: 1 }, { transform: falls ? `${here} translateY(340px) rotate(${(Math.random() * 10 - 5).toFixed(1)}deg)` : here, opacity: 0 }],
     { duration: ms, delay: late, easing: falls ? 'cubic-bezier(.55,.05,.9,.6)' : 'ease-out', fill: 'forwards' });
   setTimeout(() => e.box.remove(), ms + late + 30);
@@ -632,8 +675,14 @@ function draw(falls = false) {
   const bands = [...tree.querySelectorAll('.lane')];
   lanes.forEach((l, i) => {
     const m = bands[i] || tree.appendChild(el('div', '', 'lane'));
-    m.replaceChildren(el('b', l.name), ...(l.hint ? [el('small', l.hint)] : []));
+    const t = el('button', '', 'fold');
+    t.setAttribute('aria-label', (l.shut ? 'Open ' : 'Close ') + l.name);
+    t.setAttribute('aria-expanded', !l.shut);
+    t.onclick = () => flipLane(l.kind);
+    m.classList.toggle('shut', !!l.shut);
+    m.replaceChildren(el('b', l.name), ...(l.hint ? [el('small', l.hint)] : []), ...(l.hint ? [] : [t]));
     m.style.transform = `translate(${PAD / 2}px, ${l.y}px)`;
+    m.style.width = w - PAD + 'px';   // la freccia sta in fondo, dentro l'albero
   });
   for (const m of bands.slice(lanes.length)) m.remove();
   trace(null);
@@ -801,13 +850,26 @@ function facts(n) {
 /* ---------- far crescere l'albero ---------- */
 let busy = '', turn = 0;
 const say = t => { busy = t; menus(); dug(); };
+// a ricerca finita: un'onda su tutto lo sfondo, dalla copertina dell'elemento
+function wave(id) {
+  const a = els.get(id)?.box.querySelector('.art');
+  if (!a || still.matches || document.hidden) return;
+  const r = a.getBoundingClientRect(), w = $('wave'), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  w.style.setProperty('--x', x + 'px');
+  w.style.setProperty('--y', y + 'px');
+  w.style.setProperty('--end', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 260 + 'px');
+  w.classList.remove('go');
+  void w.offsetWidth;
+  w.classList.add('go');
+}
 // l'elemento da cui sta crescendo una ricerca: sotto c'è scritto finché non ha finito
 let digging = null;
 function dug() {
   for (const [id, e] of els) {
     let s = e.box.querySelector('.digging');
     if (id !== digging) { s?.remove(); continue; }
-    s ||= e.box.appendChild(el('span', '', 'digging'));
+    s ||= e.box.querySelector('.txt')?.appendChild(el('span', '', 'digging'));
+    if (!s) continue;
     s.textContent = busy && busy !== '…' ? `digging, ${busy}` : 'digging…';
   }
 }
@@ -822,15 +884,28 @@ function attach(list, starts = seeds) {
   }
   return out;
 }
+// le copertine scaricate prima di mostrare l'albero; chi non risponde in tempo non blocca gli altri
+// le immagini restano in memoria già decodificate, così quando l'albero compare ci sono tutte
+const decoded = new Map();
+function covers(list) {
+  const one = src => decoded.get(src)?.p || decoded.set(src, { i: new Image() }).get(src) && (() => { const d = decoded.get(src); d.i.src = src; return d.p = d.i.decode().catch(() => {}); })();
+  const all = Promise.all(list.filter(n => n.cover).map(n => one(sized(n.cover, 300))));
+  // con una rete lentissima non si aspetta per sempre
+  return Promise.race([all, new Promise(ok => setTimeout(ok, 20000))]);
+}
 // ogni crescita ferma quella prima; "grown" cambia solo quando arriva in fondo
 async function growing(list, opts, set) {
   const me = ++turn;
   say('…');
   try {
+    // niente bozze: l'albero nuovo compare tutto insieme, con le copertine già caricate
     const r = await Engine.grow(list, { ...opts, no: no.map(x => x.dz), want: wish(),
-      say: (step, a, b) => { if (me === turn) say(STEPS[step](a, b)); },
-      sketch: list => { if (me === turn) set(list, true); } });
+      say: (step, a, b) => { if (me === turn) say(STEPS[step](a, b)); } });
     if (me !== turn) return;
+    say('loading covers');
+    await covers(r.nodes);
+    if (me !== turn) return;
+    const from = digging;
     digging = null;
     set(r.nodes);
     grown = stamp() + wishKey();
@@ -840,6 +915,7 @@ async function growing(list, opts, set) {
     sortGenres();
     const p = els.get(sel);
     if (p && !filtering()) look(p.tx + (opts.rest ? COL / 2 : 0), p.ty);
+    if (from) wave(from);
   } catch (e) { if (me !== turn) return; digging = null; console.error(e); say('Deezer is not responding, reload in a moment'); }
 }
 // l'albero intero, da tutte le partenze
@@ -1483,6 +1559,8 @@ function pick(id) {
   sel = id;
   allDisco = false;
   if (filtering() && !fits(byId(id))) { clearFilters(); rewish(); }
+  const n = byId(id);
+  if (n && shut.has(laneOf(n))) { shut.delete(laneOf(n)); localStorage.setItem('500music-chiuse', JSON.stringify([...shut])); }
   const p = draw()[id];
   panel();
   $('side').scrollTop = 0;

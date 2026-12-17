@@ -231,7 +231,7 @@ a { color:inherit; text-underline-offset:3px; }
 #map { transition:transform .5s cubic-bezier(.3,0,.1,1); }
 .fly-open.peek #map { transform:translateY(436px); }
 
-#grip { display:none; }
+#grip, #hide { display:none; }
 #side { position:fixed; inset:0 0 0 auto; width:var(--side); padding:calc(var(--top) + 22px) 28px 40px 16px; overflow:auto; scrollbar-width:thin; }
 #cover { margin-bottom:18px; }
 /* un artista ha la foto tonda; un genere è solo il suo nome */
@@ -314,11 +314,21 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   .sheet #side { transform:none; overflow:auto; }
   #grip { display:grid; place-items:center; position:sticky; z-index:1; top:0; width:calc(100% + 36px); height:28px; margin:0 -18px 2px; background:inherit; }
   #grip::before { content:''; width:34px; height:1.5px; background:var(--soft); }
+  /* chiusa del tutto: sparisce, e torna quando scegli un elemento dell'albero */
+  #hide { position:absolute; right:6px; top:0; width:40px; height:28px; display:grid; place-items:center; font:22px/1 var(--serif); color:var(--soft); z-index:2; }
+  .sheet-off #side { transform:translateY(100%); }
+  .sheet-off #map { bottom:0; }
+  .sheet-off #zoomed { bottom:14px; }
+  /* chiusa a metà si leggono solo titolo, artista e durata: il resto non spunta tagliato dal bordo */
+  #side > :not(#grip):not(#hide):not(#cover):not(#title):not(#by):not(#facts) { transition:opacity .3s; }
+  body:not(.sheet) #side > :not(#grip):not(#hide):not(#cover):not(#title):not(#by):not(#facts) { opacity:0; }
   #cover { width:84px; float:right; margin:0 0 10px 14px; }
   h1 { font-size:28px; }
   #discoTitle { scroll-margin-top:36px; }
   #zoomed { bottom:calc(var(--peek) + 12px); }
   .sheet #zoomed { display:none; }
+  /* lo stato della ricerca non spinge fuori il simbolo dei filtri */
+  #hits { overflow:hidden; text-overflow:ellipsis; max-width:30vw; }
   /* l'albero a elenco: i figli sotto il genitore, un po' rientrati */
   .node { width:252px; }
   .node b { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.05; }
@@ -361,6 +371,7 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
 <button id="zoomed" hidden></button>
 <aside id="side">
   <button id="grip" aria-label="Show the details" aria-expanded="false"></button>
+  <button id="hide" aria-label="Close the details">×</button>
   <div id="cover" class="art"></div>
   <h1 id="title"></h1>
   <p id="by"></p>
@@ -627,7 +638,7 @@ function layout() {
     if (!mine.length) { row += .45; continue; }
     mine.forEach((n, i) => { if (i && !on) row += .5; place(n, 0, null); });
   }
-  return { pos, lanes, w: thin ? 2 * x0 + deepest * IND + NW : PAD + (deepest + 1) * COL, h: TOP + PAD + Math.max(0, row - 1) * ROW };
+  return { pos, lanes, w: thin ? Math.max($('map').clientWidth, 2 * x0 + deepest * IND + NW) : PAD + (deepest + 1) * COL, h: TOP + PAD + Math.max(0, row - 1) * ROW };
 }
 
 // l'elemento appena entrato nella collection si accende
@@ -1752,6 +1763,7 @@ function pick(id) {
   if (P.node && P.node !== id) stop();
   fly('');
   sel = id;
+  away(false);
   allDisco = false;
   if (filtering() && !fits(byId(id))) { clearFilters(); rewish(); }
   const n = byId(id);
@@ -1897,6 +1909,12 @@ function sheet(on) {
   $('grip').setAttribute('aria-label', on ? 'Hide the details' : 'Show the details');
   if (!on) side.scrollTop = 0;
 }
+// chiusa del tutto: l'albero prende tutto lo schermo
+function away(on) {
+  if (document.body.classList.contains('sheet-off') === on) return;
+  if (on) sheet(false);
+  document.body.classList.toggle('sheet-off', on);
+}
 let pull = null, pulled = 0;
 side.addEventListener('touchstart', e => {
   pull = null;
@@ -1911,13 +1929,14 @@ side.addEventListener('touchmove', e => {
   const dy = e.touches[0].clientY - pull.y, room = side.offsetHeight - parseFloat(getComputedStyle(side).getPropertyValue('--peek'));
   if (!pull.on) {
     if (Math.abs(dy) < 8) return;
-    if (pull.open ? dy < 0 : dy > 0) { pull = null; return; }   // aperta verso l'alto: è lo scorrimento normale
+    if (pull.open && dy < 0) { pull = null; return; }   // aperta verso l'alto: è lo scorrimento normale
     pull.on = true;
     side.style.transition = 'none';
   }
   e.preventDefault();
   pull.dy = dy;
-  side.style.transform = `translateY(${Math.max(0, Math.min(room, (pull.open ? 0 : room) + dy))}px)`;
+  // dalla metà verso il basso si chiude del tutto
+  side.style.transform = `translateY(${Math.max(0, Math.min(side.offsetHeight, (pull.open ? 0 : room) + dy))}px)`;
 }, { passive: false });
 side.addEventListener('touchend', e => {
   const p = pull;
@@ -1925,11 +1944,13 @@ side.addEventListener('touchend', e => {
   if (!p?.on) return;
   side.style.transition = side.style.transform = '';
   const fast = Math.abs(p.dy) / Math.max(1, e.timeStamp - p.t) > .45;
-  sheet(p.open ? !(p.dy > 90 || fast) : (-p.dy > 90 || fast));
+  if (!p.open && p.dy > 0) { if (p.dy > 40 || fast) away(true); }
+  else sheet(p.open ? !(p.dy > 90 || fast) : (-p.dy > 90 || fast));
   pulled = e.timeStamp;
 });
 side.addEventListener('click', e => {
   if (!narrow.matches) return;
+  if (e.target.closest('#hide')) { e.preventDefault(); e.stopPropagation(); return away(true); }
   const grip = e.target.closest('#grip');
   if (e.timeStamp - pulled < 400 || grip || !document.body.classList.contains('sheet')) {
     e.preventDefault();
@@ -1938,7 +1959,7 @@ side.addEventListener('click', e => {
   }
 }, true);
 // passando da schermo largo a stretto (o girando il tablet) l'albero si ridispone
-narrow.addEventListener('change', () => { sheet(false); if (els.size) { draw(); const e = els.get(sel); if (e) look(e.tx, e.ty, true); } });
+narrow.addEventListener('change', () => { away(false); sheet(false); if (els.size) { draw(); const e = els.get(sel); if (e) look(e.tx, e.ty, true); } });
 
 // frecce: genitore, figlio, fratelli
 addEventListener('keydown', e => {

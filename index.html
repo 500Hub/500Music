@@ -72,17 +72,17 @@ a { color:inherit; text-underline-offset:3px; }
 @property --spin { syntax:'<angle>'; inherits:false; initial-value:0deg; }
 .node.mine .art { box-shadow:0 0 0 1.5px var(--ink), 0 0 26px 2px rgb(170 200 255 / .22); }
 .node.mine b { text-shadow:0 0 18px rgb(170 200 255 / .45); }
-.node.mine::before { content:''; position:absolute; left:-42px; top:50%; width:180px; height:180px; margin-top:-90px; pointer-events:none;
-  background:radial-gradient(circle, rgb(205 222 255) 0 1.1px, transparent 1.6px) 0 0 / 8px 8px;
-  -webkit-mask:radial-gradient(closest-side, #000 38%, transparent), conic-gradient(from var(--spin), transparent, #000 15%, transparent 33%, #000 52%, transparent 70%, #000 85%, transparent);
+.node.mine::before { content:''; position:absolute; left:-60px; top:50%; width:216px; height:216px; margin-top:-108px; pointer-events:none;
+  background:radial-gradient(circle, rgb(215 230 255) 0 1.5px, transparent 2px) 0 0 / 9px 9px;
+  -webkit-mask:radial-gradient(closest-side, #000 30%, rgb(0 0 0 / .5) 60%, transparent), conic-gradient(from var(--spin), rgb(0 0 0 / .15), #000 15%, rgb(0 0 0 / .15) 33%, #000 52%, rgb(0 0 0 / .15) 70%, #000 85%, rgb(0 0 0 / .15));
   -webkit-mask-composite:source-in; mask-composite:intersect;
-  opacity:.75; animation:spin 7s linear infinite; }
+  animation:spin 7s linear infinite; }
 @keyframes spin { to { --spin:360deg; } }
 .node.joined::before { animation:spin 2.4s linear infinite, burst 1.9s cubic-bezier(.2,.7,.2,1); }
 @keyframes burst {
   0% { transform:scale(.4); opacity:0; }
   30% { transform:scale(1.35); opacity:1; filter:brightness(1.8); }
-  100% { transform:scale(1); opacity:.75; }
+  100% { transform:scale(1); opacity:1; }
 }
 .node.joined .art { animation:join 1.8s cubic-bezier(.2,.7,.2,1); }
 @keyframes join {

@@ -721,7 +721,7 @@ function setAt(e) {
   e.trace.setAttribute('d', d);
 }
 let frame = 0, timer = 0;
-function settle(ms, delay, done) {
+function settle(ms, delay, done, ease = k => 1 - (1 - k) ** 4) {
   cancelAnimationFrame(frame);
   clearTimeout(timer);
   const all = [...els.values()], t0 = performance.now() + delay;
@@ -733,7 +733,7 @@ function settle(ms, delay, done) {
   timer = setTimeout(() => { cancelAnimationFrame(frame); at(1); done(); }, ms + delay + 120);
   (function step() {
     const k = Math.min(1, Math.max(0, (performance.now() - t0) / ms));
-    at(1 - (1 - k) ** 4);
+    at(ease(k));
     if (k < 1) frame = requestAnimationFrame(step); else { clearTimeout(timer); done(); }
   })();
 }
@@ -748,8 +748,10 @@ function leave(e, falls) {
     { duration: ms, delay: late, easing: falls ? 'cubic-bezier(.55,.05,.9,.6)' : 'ease-out', fill: 'forwards' });
   setTimeout(() => e.box.remove(), ms + late + 30);
 }
-function draw(falls = false) {
-  const { pos, lanes, w, h } = layout(), first = !els.size;
+// l'elemento scelto si fa spazio: i vicini si scostano, di più i più vicini. Sempre a passi di 9, così restano sulla griglia dei puntini
+const AWAY = [[200, 27], [330, 18], [520, 9]], AWAY_MS = 300, quick = k => 1 - (1 - k) ** 3;
+function draw(falls = false, chosen = false) {
+  const { pos, lanes, w, h } = layout(), first = !els.size, mid = pos[sel];
   // il nome di ogni riga, a sinistra sopra il suo inizio
   const bands = [...tree.querySelectorAll('.lane')];
   lanes.forEach((l, i) => {
@@ -783,7 +785,12 @@ function draw(falls = false) {
       if (!first && !still.matches) for (const x of [e.box, e.base]) x.animate([{ opacity: 0 }, { opacity: 0, offset: .35 }, {}], { duration: 520, delay: p.x / COL * 110, fill: 'backwards' });
     }
     fill(e, n);
-    Object.assign(e, { up: p.up, tx: p.x, ty: p.y });
+    let ax = 0, ay = 0;
+    if (mid && n.id !== sel) {
+      const dx = p.x - mid.x, dy = p.y - mid.y, d = Math.hypot(dx, dy), m = AWAY.find(a => d < a[0])?.[1] || 0;
+      if (d && m) { ax = Math.round(dx / d * m / 9) * 9; ay = Math.round(dy / d * m / 9) * 9; }
+    }
+    Object.assign(e, { up: p.up, tx: p.x + ax, ty: p.y + ay });
     e.box.classList.toggle('sel', n.id === sel);
     e.halo?.classList.toggle('sel', n.id === sel);
     if (!p.up) { e.base.removeAttribute('d'); e.trace.removeAttribute('d'); }
@@ -794,7 +801,8 @@ function draw(falls = false) {
   // lo spazio si restringe solo a movimento finito, così la pagina non salta
   const size = (w, h) => { tree.style.width = w + 'px'; tree.style.height = h + 'px'; fit(); };
   size(Math.max(w, tree.offsetWidth), Math.max(h, tree.offsetHeight));
-  settle(680, falls && gone ? 380 : 0, () => size(w, h));
+  // dopo un clic il movimento è breve e parte subito, frenando solo alla fine
+  if (chosen) settle(AWAY_MS, 0, () => size(w, h), quick); else settle(680, falls && gone ? 380 : 0, () => size(w, h));
   signs();
   menus();
   dug();
@@ -1714,7 +1722,7 @@ function pick(id) {
   if (filtering() && !fits(byId(id))) { clearFilters(); rewish(); }
   const n = byId(id);
   if (n && shut.has(laneOf(n))) { shut.delete(laneOf(n)); localStorage.setItem('500music-chiuse', JSON.stringify([...shut])); }
-  const p = draw()[id];
+  const p = draw(false, true)[id];
   panel();
   $('side').scrollTop = 0;
   look(p.x, p.y);

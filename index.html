@@ -94,6 +94,8 @@ a { color:inherit; text-underline-offset:3px; }
 .node.sel b, .node:hover b { font-style:italic; }
 .node small { display:block; color:var(--soft); margin:5px 0; }
 .node p { font-size:15px; line-height:1.15; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+.node .tag { cursor:pointer; text-decoration:underline transparent; text-underline-offset:3px; transition:text-decoration-color .2s; }
+.node .tag:hover { text-decoration-color:currentColor; }
 .node .genres { font-family:var(--wide); font-stretch:125%; font-size:11px; line-height:1.5; color:var(--ink); -webkit-line-clamp:2; text-transform:lowercase; }
 #tree.tracing .node:not(.lit) { opacity:.3; }
 #tree.tracing path:not(.lit) { opacity:.25; }
@@ -568,7 +570,15 @@ function fill(e, n) {
   e.key = key;
   const go = el('button', '', 'go'), txt = el('span');
   const line = n.kind === 'artist' ? 'artist' : n.kind === 'genre' ? 'genre' : [n.artist, n.year, n.score && n.score.of !== 1 && n.score.value + '/100'].filter(Boolean).join(', ');
-  txt.append(el('b', n.title), el('small', n.draft ? '' : line), el('p', n.kind === 'genre' ? '' : (n.genres || []).slice(0, 4).join(' · '), 'genres'));
+  // i generi sotto il nome: un clic su uno e diventa la partenza della riga dei generi
+  const tags = el('p', '', 'genres');
+  (n.kind === 'genre' || n.draft ? [] : (n.genres || []).slice(0, 4)).forEach((g, i) => {
+    const t = el('span', g, 'tag');
+    t.title = 'Start from this genre';
+    t.onclick = ev => { ev.stopPropagation(); startGenre(g); };
+    tags.append(...(i ? [' · '] : []), t);
+  });
+  txt.append(el('b', n.title), el('small', n.draft ? '' : line), tags);
   go.append(art(n, 300), txt);
   go.onclick = () => pick(n.id);
   e.box.replaceChildren(go);

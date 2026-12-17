@@ -68,16 +68,28 @@ a { color:inherit; text-underline-offset:3px; }
 .go .art { transition:transform .45s cubic-bezier(.2,.7,.2,1); transform-origin:right center; }
 .node:hover .art { transform:scale(1.05); }
 .node.sel .art { transform:scale(1.14); }
-/* gli elementi della collection hanno un alone; chi entra adesso si accende con un'onda */
-.node.mine .art { box-shadow:0 0 0 1.5px var(--ink), 0 0 30px 5px rgb(170 200 255 / .32); }
+/* gli elementi della collection hanno un alone di puntini che gira piano; chi entra adesso si accende con un'onda */
+@property --spin { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+.node.mine .art { box-shadow:0 0 0 1.5px var(--ink), 0 0 26px 2px rgb(170 200 255 / .22); }
 .node.mine b { text-shadow:0 0 18px rgb(170 200 255 / .45); }
+.node.mine::before { content:''; position:absolute; left:-42px; top:50%; width:180px; height:180px; margin-top:-90px; pointer-events:none;
+  background:radial-gradient(circle, rgb(205 222 255) 0 1.1px, transparent 1.6px) 0 0 / 8px 8px;
+  -webkit-mask:radial-gradient(closest-side, #000 38%, transparent), conic-gradient(from var(--spin), transparent, #000 15%, transparent 33%, #000 52%, transparent 70%, #000 85%, transparent);
+  -webkit-mask-composite:source-in; mask-composite:intersect;
+  opacity:.75; animation:spin 7s linear infinite; }
+@keyframes spin { to { --spin:360deg; } }
+.node.joined::before { animation:spin 2.4s linear infinite, burst 1.9s cubic-bezier(.2,.7,.2,1); }
+@keyframes burst {
+  0% { transform:scale(.4); opacity:0; }
+  30% { transform:scale(1.35); opacity:1; filter:brightness(1.8); }
+  100% { transform:scale(1); opacity:.75; }
+}
 .node.joined .art { animation:join 1.8s cubic-bezier(.2,.7,.2,1); }
 @keyframes join {
-  0% { box-shadow:0 0 0 0 rgb(233 237 243 / .95), 0 0 0 0 rgb(170 200 255 / 0); filter:brightness(1.6); }
-  35% { box-shadow:0 0 0 14px rgb(233 237 243 / 0), 0 0 70px 22px rgb(170 200 255 / .6); }
-  100% { box-shadow:0 0 0 1.5px var(--ink), 0 0 30px 5px rgb(170 200 255 / .32); filter:none; }
+  0% { filter:brightness(1.7); }
+  100% { filter:none; }
 }
-@media (prefers-reduced-motion:reduce) { .node.joined .art { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .node.joined .art, .node.mine::before { animation:none; } }
 .node b { display:block; font:400 21px/1 var(--serif); letter-spacing:-.01em; }
 .node.sel b, .node:hover b { font-style:italic; }
 .node small { display:block; color:var(--soft); margin:5px 0; }
@@ -114,7 +126,10 @@ a { color:inherit; text-underline-offset:3px; }
 #open i:nth-child(3) { transform:scaleX(.24); }
 #open:hover i, .menu-open #open i { transform:none; }
 
-#add { align-self:stretch; width:54px; display:grid; place-content:center; outline-offset:-8px; }
+/* il + fa partire un albero nuovo, accanto agli altri: lo dice anche a parole */
+#add { align-self:stretch; display:flex; align-items:center; gap:10px; padding:0 18px; outline-offset:-8px; font-family:var(--wide); font-stretch:125%; font-size:11px; color:var(--soft); white-space:nowrap; transition:color .22s; }
+#add:hover, .mine-open #add { color:var(--ink); }
+#add .x { display:grid; place-content:center; }
 #add i { grid-area:1/1; width:17px; height:1.5px; background:var(--ink); transition:transform .4s cubic-bezier(.3,0,.1,1); }
 #add i + i { transform:rotate(90deg); }
 #add:hover i, .mine-open #add i { transform:rotate(180deg); }
@@ -270,7 +285,8 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   #new { font-size:32px; }
   #shelf { gap:16px; margin-top:24px; }
   #shelf button { width:132px; }
-  #add { width:44px; }
+  #add { padding:0 12px; }
+  #add span { display:none; }
   #coll { margin-right:16px; max-width:150px; font-size:19px; }
   #colls > div { padding:30px 6px 0; }
   #cards { gap:18px; }
@@ -300,7 +316,7 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   <input id="q" type="search" placeholder="search" aria-label="Search the tree" autocomplete="off" spellcheck="false">
   <span id="hits" role="status"></span>
   <button id="out" hidden>find it elsewhere</button>
-  <button id="add" aria-label="Starting points" aria-expanded="false" aria-controls="mine"><i></i><i></i></button>
+  <button id="add" aria-label="Start a new tree from an album" aria-expanded="false" aria-controls="mine"><span>new tree</span><b class="x"><i></i><i></i></b></button>
   <button id="open" aria-label="Filters" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
 </header>
 <div id="mine" class="fly" role="region" aria-label="Starting points" inert>
@@ -370,7 +386,7 @@ let seeds = [], no = [], nodes = [], sel = null, allDisco = false, linked = fals
 const Raccolte = creaRaccolte(localStorage);
 Raccolte.migra();
 let cur = Raccolte.now();   // null: una collection nuova, che nasce col primo album
-const TEMP = ['disco', 'tracks', 'discoBusy', 'tracksBusy', 'extBusy'];
+const TEMP = ['disco', 'tracks', 'discoBusy', 'tracksBusy', 'extBusy', 'mending'];
 const json = v => JSON.stringify(v, (k, v) => TEMP.includes(k) ? undefined : v);
 // una partenza è un album, un artista o un genere
 const kindOf = n => n.kind || 'album';
@@ -498,7 +514,7 @@ const still = matchMedia('(prefers-reduced-motion:reduce)');
 tree.append(svg);
 
 // tre righe, una per tipo di partenza: musica, artisti, generi. Ognuna ha un solo inizio
-const LANES = [['album', 'music', 'search an album with + to start here'], ['artist', 'artists', 'click an artist\'s name to start here'], ['genre', 'genres', 'click a genre to start here']];
+const LANES = [['album', 'music', 'press + new tree to start here'], ['artist', 'artists', 'click an artist\'s name to start here'], ['genre', 'genres', 'click a genre to start here']];
 function topOf(n) {
   const seen = new Set();
   for (let p = byId(n.parent); p && !seen.has(p.id); p = byId(p.parent)) { seen.add(p.id); n = p; }
@@ -821,8 +837,15 @@ async function regrow() {
   dirty = false;
   const set = list => {
     // i dischi aperti a mano restano, se il loro album è ancora lì
-    const kept = nodes.filter(n => n.live && !n.draft && !list.some(x => x.dz === n.dz) && !seeds.some(s => same(s, n)) && !no.some(x => x.dz === n.dz));
+    // e restano gli antenati di chi ha fatto dig from here: resta dove l'hai trovato, non torna all'inizio
+    const way = new Set();
+    for (const s of seeds) for (let p = byId(s.parent); p && !way.has(p) && !known(p); p = byId(p.parent)) way.add(p);
+    const old = new Map(nodes.map(n => [n.id, n]));
+    const kept = nodes.filter(n => (n.live || way.has(n)) && !n.draft && !list.some(x => x.dz === n.dz && kindOf(x) === kindOf(n)) && !seeds.some(s => same(s, n)) && !no.some(x => x.dz === n.dz));
     nodes = [...seeds, ...list];
+    // se lo stesso disco o artista c'è anche nell'albero nuovo, ci si attacca lì
+    const twin = id => { const o = old.get(id); return o && nodes.find(n => n.dz === o.dz && kindOf(n) === kindOf(o) && !n.draft); };
+    for (const n of [...seeds, ...kept]) if (n.parent && !nodes.some(x => x.id === n.parent)) n.parent = twin(n.parent)?.id || n.parent;
     for (let more = true; more;) { more = false; for (const n of kept) if (!nodes.includes(n) && byId(n.parent)) { nodes.push(n); more = true; } }
     untangle();
     if (!byId(sel)) sel = seeds[0]?.id || null;
@@ -887,7 +910,7 @@ async function start(r) {
   seeds.push(s);
   joined = digging = s.id;
   no = no.filter(x => x.dz !== s.dz);   // se riparti da lui, hai cambiato idea
-  if (document.body.classList.contains('empty')) { document.body.classList.remove('empty'); $('mine').inert = true; }
+  if (document.body.classList.contains('empty')) { document.body.classList.remove('empty'); $('mine').inert = true; $('new').placeholder = 'an album for a new tree'; }
   label();
   if (!nodes.includes(s)) nodes.push(s);
   if (!fresh) for (const n of nodes) if (n.parent === was) n.parent = s.id;
@@ -900,12 +923,15 @@ async function start(r) {
   say('…');
   // l'album si vede subito, voti e generi arrivano dopo
   if (s.kind !== 'genre' && (fresh || !s.genres.length)) {
+    s.mending = true;   // la foto e i generi arrivano da qui: mend() aspetta
     const p = await (s.kind === 'artist' ? Engine.artist(s.dz, s.artist) : Engine.polish({ ...s })).catch(() => null);
+    delete s.mending;
     if (!seeds.includes(s)) { if (digging === s.id) { digging = null; dug(); } return; }
     if (p) Object.assign(s, p, { note: s.note, score: p.score || s.score, reviews: p.reviews.length ? p.reviews : s.reviews, year: p.year || s.year, genres: p.genres.length ? p.genres : s.genres });
     save();
     draw();
     if (sel === s.id) panel();
+    mend(s);   // se mancano ancora, si riprova
     if (me !== turn) return;   // ne è arrivato un altro: ci pensa lui
   }
   // se l'albero non era completo, si ricresce tutto; se no cresce solo da lì
@@ -1143,7 +1169,7 @@ function shelf(list) {
     return w;
   }));
 }
-const blank = () => { document.body.classList.add('empty'); $('mine').inert = false; $('new').value = ''; mine(); $('new').focus(); };
+const blank = () => { $('new').placeholder = 'an album to start from'; document.body.classList.add('empty'); $('mine').inert = false; $('new').value = ''; mine(); $('new').focus(); };
 function mine() { shelf(seeds.map(s => [s, () => pick(s.id), () => unseed(s)])); }
 // via un album di partenza, restando nella tendina per scriverne subito un altro
 let dirty = false;
@@ -1223,13 +1249,17 @@ function show(p) {
   grown = '';
   wishGrown = '';
   nodes = [];
-  if (p.tree?.stamp === stamp()) { nodes = p.tree.nodes; grown = p.tree.stamp; }
+  // un albero salvato a metà resta come contesto: chi era stato scavato sa ancora dove stava
+  const ready = p.tree?.stamp === stamp() && p.tree.nodes.length > 0;
+  if (p.tree?.nodes) nodes = p.tree.nodes;
+  if (ready) grown = p.tree.stamp;
   label();
   if (!seeds.length) return blank();
   document.body.classList.remove('empty');
+  $('new').placeholder = 'an album for a new tree';
   $('mine').inert = true;
-  const ready = nodes.length > 0;
-  nodes = [...seeds, ...nodes];
+  nodes = [...seeds, ...nodes.filter(n => !seeds.some(s => s.id === n.id))];
+  seeds.forEach(mend);
   pick(seeds[0].id);
   look(els.get(sel).tx, els.get(sel).ty, true);   // all'apertura si è già lì
   if (!ready) { digging = seeds[0].id; regrow(); }
@@ -1458,6 +1488,7 @@ async function load(n) {
     job().then(v => { n[key] = v; }, () => {}).finally(() => { delete n[key + 'Busy']; refresh(); });
   };
   if (n.kind === 'genre') return;
+  mend(n);
   if (n.dz) fetchInto('disco', () => discography(n));
   fetchInto('tracks', () => fetchTracks(n));
   if (n.kind === 'artist') return;   // di un artista: discografia e brani più ascoltati, niente Wikipedia
@@ -1477,6 +1508,19 @@ async function load(n) {
   }
 }
 
+// un artista senza foto o senza generi (Deezer non aveva risposto in tempo): si richiede quando lo apri o lo ritrovi
+async function mend(n) {
+  if (n.kind !== 'artist' || n.mending || (n.cover && n.genres?.length)) return;
+  n.mending = true;
+  const p = await (n.genres?.length ? Engine.pictureOf(n.dz).then(cover => ({ cover })) : Engine.artist(n.dz, main(n))).catch(() => null);
+  delete n.mending;
+  if (!p) return;
+  if (p.cover) n.cover = p.cover;
+  if (p.title && !n.title) n.title = n.artist = p.title;
+  if (!n.genres?.length && p.genres?.length) Object.assign(n, { genres: p.genres, tags: p.tags });
+  save();
+  if (byId(n.id)) { draw(); if (sel === n.id) panel(); }
+}
 // trascina per muoverti
 const map = $('map');
 let from = null, moved = false;

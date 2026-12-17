@@ -933,7 +933,7 @@ let busy = '', turn = 0;
 const say = t => { busy = t; menus(); dug(); };
 // a ricerca finita: un solo anello di puntini parte dalla copertina e attraversa tutto lo sfondo, del colore della copertina.
 // Il bordo non è un cerchio: ondeggia, ogni volta in modo diverso, e cambia mentre avanza
-const WAVE_MS = 2000, WAVE_GO = .4;   // durata dell'onda, e a che punto finisce il rientro e parte lo scatto
+const WAVE_MS = 1960, WAVE_GO = .285;   // durata dell'onda, e a che punto finisce il rientro e parte lo scatto
 async function wave(id) {
   const a = els.get(id)?.box.querySelector('.art'), n = byId(id);
   if (!a || !n || still.matches || document.hidden) return;

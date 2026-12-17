@@ -40,7 +40,9 @@ a { color:inherit; text-underline-offset:3px; }
 #map { position:fixed; inset:0 var(--side) 0 0; overflow:auto; cursor:grab; scrollbar-width:none; user-select:none; -webkit-user-select:none; }
 #map::-webkit-scrollbar { display:none; }
 #map.drag { cursor:grabbing; user-select:none; }
-#tree { position:relative; }
+/* #room ha la misura dell'albero già ingrandito, così lo scroll arriva giusto ai bordi */
+#room { position:relative; overflow:hidden; }
+#tree { position:absolute; left:0; top:0; transform-origin:0 0; }
 #tree svg { position:absolute; inset:0; overflow:visible; pointer-events:none; }
 #tree path { fill:none; stroke:var(--line); stroke-width:.8; transition:opacity .35s; }
 #tree path.trace { stroke:var(--ink); stroke-width:1.5; opacity:0; }
@@ -57,24 +59,43 @@ a { color:inherit; text-underline-offset:3px; }
 .lane::after { content:''; flex:1; height:1px; align-self:center; background:linear-gradient(90deg, rgb(102 114 134 / .55), transparent); }
 /* finché l'album non è scelto c'è solo il nome dell'artista */
 .node.draft { opacity:.55; pointer-events:none; }
+/* sotto l'elemento da cui parte una ricerca, finché non ha finito */
+.node .digging { position:absolute; left:0; top:calc(100% + 14px); display:flex; align-items:center; gap:7px; white-space:nowrap; font-family:var(--wide); font-stretch:125%; font-size:11px; color:var(--ink); pointer-events:none; }
+.node .digging::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--ink); animation:pulse 1.1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity:.2; transform:scale(.6); } }
+@media (prefers-reduced-motion:reduce) { .node .digging::before { animation:none; } }
 .go { display:grid; grid-template-columns:96px 1fr; gap:13px; align-items:center; width:100%; }
 .go .art { transition:transform .45s cubic-bezier(.2,.7,.2,1); transform-origin:right center; }
 .node:hover .art { transform:scale(1.05); }
 .node.sel .art { transform:scale(1.14); }
-/* gli elementi della collection hanno un alone; chi entra adesso si accende con un'onda */
-.node.mine .art { box-shadow:0 0 0 1.5px var(--ink), 0 0 30px 5px rgb(170 200 255 / .32); }
+/* gli elementi della collection hanno un alone di puntini che gira piano; chi entra adesso si accende con un'onda */
+@property --spin { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+.node.mine .art { box-shadow:0 0 0 1.5px var(--ink), 0 0 26px 2px rgb(170 200 255 / .22); }
 .node.mine b { text-shadow:0 0 18px rgb(170 200 255 / .45); }
+.node.mine::before { content:''; position:absolute; left:-60px; top:50%; width:216px; height:216px; margin-top:-108px; pointer-events:none;
+  background:radial-gradient(circle, rgb(215 230 255) 0 1.5px, transparent 2px) 0 0 / 9px 9px;
+  -webkit-mask:radial-gradient(closest-side, #000 30%, rgb(0 0 0 / .5) 60%, transparent), conic-gradient(from var(--spin), rgb(0 0 0 / .15), #000 15%, rgb(0 0 0 / .15) 33%, #000 52%, rgb(0 0 0 / .15) 70%, #000 85%, rgb(0 0 0 / .15));
+  -webkit-mask-composite:source-in; mask-composite:intersect;
+  animation:spin 7s linear infinite; }
+@keyframes spin { to { --spin:360deg; } }
+.node.joined::before { animation:spin 2.4s linear infinite, burst 1.9s cubic-bezier(.2,.7,.2,1); }
+@keyframes burst {
+  0% { transform:scale(.4); opacity:0; }
+  30% { transform:scale(1.35); opacity:1; filter:brightness(1.8); }
+  100% { transform:scale(1); opacity:1; }
+}
 .node.joined .art { animation:join 1.8s cubic-bezier(.2,.7,.2,1); }
 @keyframes join {
-  0% { box-shadow:0 0 0 0 rgb(233 237 243 / .95), 0 0 0 0 rgb(170 200 255 / 0); filter:brightness(1.6); }
-  35% { box-shadow:0 0 0 14px rgb(233 237 243 / 0), 0 0 70px 22px rgb(170 200 255 / .6); }
-  100% { box-shadow:0 0 0 1.5px var(--ink), 0 0 30px 5px rgb(170 200 255 / .32); filter:none; }
+  0% { filter:brightness(1.7); }
+  100% { filter:none; }
 }
-@media (prefers-reduced-motion:reduce) { .node.joined .art { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .node.joined .art, .node.mine::before { animation:none; } }
 .node b { display:block; font:400 21px/1 var(--serif); letter-spacing:-.01em; }
 .node.sel b, .node:hover b { font-style:italic; }
 .node small { display:block; color:var(--soft); margin:5px 0; }
 .node p { font-size:15px; line-height:1.15; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+.node .tag { cursor:pointer; text-decoration:underline transparent; text-underline-offset:3px; transition:text-decoration-color .2s; }
+.node .tag:hover { text-decoration-color:currentColor; }
 .node .genres { font-family:var(--wide); font-stretch:125%; font-size:11px; line-height:1.5; color:var(--ink); -webkit-line-clamp:2; text-transform:lowercase; }
 #tree.tracing .node:not(.lit) { opacity:.3; }
 #tree.tracing path:not(.lit) { opacity:.25; }
@@ -107,7 +128,10 @@ a { color:inherit; text-underline-offset:3px; }
 #open i:nth-child(3) { transform:scaleX(.24); }
 #open:hover i, .menu-open #open i { transform:none; }
 
-#add { align-self:stretch; width:54px; display:grid; place-content:center; outline-offset:-8px; }
+/* il + fa partire un albero nuovo, accanto agli altri: lo dice anche a parole */
+#add { align-self:stretch; display:flex; align-items:center; gap:10px; padding:0 18px; outline-offset:-8px; font-family:var(--wide); font-stretch:125%; font-size:11px; color:var(--soft); white-space:nowrap; transition:color .22s; }
+#add:hover, .mine-open #add { color:var(--ink); }
+#add .x { display:grid; place-content:center; }
 #add i { grid-area:1/1; width:17px; height:1.5px; background:var(--ink); transition:transform .4s cubic-bezier(.3,0,.1,1); }
 #add i + i { transform:rotate(90deg); }
 #add:hover i, .mine-open #add i { transform:rotate(180deg); }
@@ -263,7 +287,8 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   #new { font-size:32px; }
   #shelf { gap:16px; margin-top:24px; }
   #shelf button { width:132px; }
-  #add { width:44px; }
+  #add { padding:0 12px; }
+  #add span { display:none; }
   #coll { margin-right:16px; max-width:150px; font-size:19px; }
   #colls > div { padding:30px 6px 0; }
   #cards { gap:18px; }
@@ -293,7 +318,7 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   <input id="q" type="search" placeholder="search" aria-label="Search the tree" autocomplete="off" spellcheck="false">
   <span id="hits" role="status"></span>
   <button id="out" hidden>find it elsewhere</button>
-  <button id="add" aria-label="Starting points" aria-expanded="false" aria-controls="mine"><i></i><i></i></button>
+  <button id="add" aria-label="Start a new tree from an album" aria-expanded="false" aria-controls="mine"><span>new tree</span><b class="x"><i></i><i></i></b></button>
   <button id="open" aria-label="Filters" aria-expanded="false" aria-controls="menu"><i></i><i></i><i></i></button>
 </header>
 <div id="mine" class="fly" role="region" aria-label="Starting points" inert>
@@ -314,7 +339,7 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   </div>
 </div>
 <div id="veil"></div>
-<main id="map"><div id="tree"></div></main>
+<main id="map"><div id="room"><div id="tree"></div></div></main>
 <button id="zoomed" hidden></button>
 <aside id="side">
   <div id="cover" class="art"></div>
@@ -363,7 +388,7 @@ let seeds = [], no = [], nodes = [], sel = null, allDisco = false, linked = fals
 const Raccolte = creaRaccolte(localStorage);
 Raccolte.migra();
 let cur = Raccolte.now();   // null: una collection nuova, che nasce col primo album
-const TEMP = ['disco', 'tracks', 'discoBusy', 'tracksBusy', 'extBusy'];
+const TEMP = ['disco', 'tracks', 'discoBusy', 'tracksBusy', 'extBusy', 'mending'];
 const json = v => JSON.stringify(v, (k, v) => TEMP.includes(k) ? undefined : v);
 // una partenza è un album, un artista o un genere
 const kindOf = n => n.kind || 'album';
@@ -491,7 +516,7 @@ const still = matchMedia('(prefers-reduced-motion:reduce)');
 tree.append(svg);
 
 // tre righe, una per tipo di partenza: musica, artisti, generi. Ognuna ha un solo inizio
-const LANES = [['album', 'music', 'search an album with + to start here'], ['artist', 'artists', 'click an artist\'s name to start here'], ['genre', 'genres', 'click a genre to start here']];
+const LANES = [['album', 'music', 'press + new tree to start here'], ['artist', 'artists', 'click an artist\'s name to start here'], ['genre', 'genres', 'click a genre to start here']];
 function topOf(n) {
   const seen = new Set();
   for (let p = byId(n.parent); p && !seen.has(p.id); p = byId(p.parent)) { seen.add(p.id); n = p; }
@@ -545,7 +570,15 @@ function fill(e, n) {
   e.key = key;
   const go = el('button', '', 'go'), txt = el('span');
   const line = n.kind === 'artist' ? 'artist' : n.kind === 'genre' ? 'genre' : [n.artist, n.year, n.score && n.score.of !== 1 && n.score.value + '/100'].filter(Boolean).join(', ');
-  txt.append(el('b', n.title), el('small', n.draft ? '' : line), el('p', n.kind === 'genre' ? '' : (n.genres || []).slice(0, 4).join(' · '), 'genres'));
+  // i generi sotto il nome: un clic su uno e diventa la partenza della riga dei generi
+  const tags = el('p', '', 'genres');
+  (n.kind === 'genre' ? [] : (n.genres || []).slice(0, 4)).forEach((g, i) => {
+    const t = el('span', g, 'tag');
+    t.title = 'Start from this genre';
+    t.onclick = ev => { ev.stopPropagation(); startGenre(g); };
+    tags.append(...(i ? [' · '] : []), t);
+  });
+  txt.append(el('b', n.title), el('small', n.draft ? '' : line), tags);
   go.append(art(n, 300), txt);
   go.onclick = () => pick(n.id);
   e.box.replaceChildren(go);
@@ -630,11 +663,12 @@ function draw(falls = false) {
   for (let id = sel; id && els.has(id); id = els.get(id).up) path.add(id);
   for (const [id, e] of els) e.trace.setAttribute('class', 'trace' + (path.has(id) ? ' on' : ''));
   // lo spazio si restringe solo a movimento finito, così la pagina non salta
-  const size = (w, h) => { tree.style.width = w + 'px'; tree.style.height = h + 'px'; };
+  const size = (w, h) => { tree.style.width = w + 'px'; tree.style.height = h + 'px'; fit(); };
   size(Math.max(w, tree.offsetWidth), Math.max(h, tree.offsetHeight));
   settle(680, falls && gone ? 380 : 0, () => size(w, h));
   signs();
   menus();
+  dug();
   return pos;
 }
 
@@ -766,7 +800,17 @@ function facts(n) {
 }
 /* ---------- far crescere l'albero ---------- */
 let busy = '', turn = 0;
-const say = t => { busy = t; menus(); };
+const say = t => { busy = t; menus(); dug(); };
+// l'elemento da cui sta crescendo una ricerca: sotto c'è scritto finché non ha finito
+let digging = null;
+function dug() {
+  for (const [id, e] of els) {
+    let s = e.box.querySelector('.digging');
+    if (id !== digging) { s?.remove(); continue; }
+    s ||= e.box.appendChild(el('span', '', 'digging'));
+    s.textContent = busy && busy !== '…' ? `digging, ${busy}` : 'digging…';
+  }
+}
 const STEPS = { artisti: n => `${n} artists`, album: (a, b) => `${a} of ${b} albums`, voti: () => 'reading reviews' };
 // i rami del motore parlano di artisti: qui si attaccano all'album giusto
 function attach(list, starts = seeds) {
@@ -787,6 +831,7 @@ async function growing(list, opts, set) {
       say: (step, a, b) => { if (me === turn) say(STEPS[step](a, b)); },
       sketch: list => { if (me === turn) set(list, true); } });
     if (me !== turn) return;
+    digging = null;
     set(r.nodes);
     grown = stamp() + wishKey();
     wishGrown = wishKey();
@@ -795,15 +840,22 @@ async function growing(list, opts, set) {
     sortGenres();
     const p = els.get(sel);
     if (p && !filtering()) look(p.tx + (opts.rest ? COL / 2 : 0), p.ty);
-  } catch (e) { if (me !== turn) return; console.error(e); say('Deezer is not responding, reload in a moment'); }
+  } catch (e) { if (me !== turn) return; digging = null; console.error(e); say('Deezer is not responding, reload in a moment'); }
 }
 // l'albero intero, da tutte le partenze
 async function regrow() {
   dirty = false;
   const set = list => {
     // i dischi aperti a mano restano, se il loro album è ancora lì
-    const kept = nodes.filter(n => n.live && !n.draft && !list.some(x => x.dz === n.dz) && !seeds.some(s => same(s, n)) && !no.some(x => x.dz === n.dz));
+    // e restano gli antenati di chi ha fatto dig from here: resta dove l'hai trovato, non torna all'inizio
+    const way = new Set();
+    for (const s of seeds) for (let p = byId(s.parent); p && !way.has(p) && !known(p); p = byId(p.parent)) way.add(p);
+    const old = new Map(nodes.map(n => [n.id, n]));
+    const kept = nodes.filter(n => (n.live || way.has(n)) && !n.draft && !list.some(x => x.dz === n.dz && kindOf(x) === kindOf(n)) && !seeds.some(s => same(s, n)) && !no.some(x => x.dz === n.dz));
     nodes = [...seeds, ...list];
+    // se lo stesso disco o artista c'è anche nell'albero nuovo, ci si attacca lì
+    const twin = id => { const o = old.get(id); return o && nodes.find(n => n.dz === o.dz && kindOf(n) === kindOf(o) && !n.draft); };
+    for (const n of [...seeds, ...kept]) if (n.parent && !nodes.some(x => x.id === n.parent)) n.parent = twin(n.parent)?.id || n.parent;
     for (let more = true; more;) { more = false; for (const n of kept) if (!nodes.includes(n) && byId(n.parent)) { nodes.push(n); more = true; } }
     untangle();
     if (!byId(sel)) sel = seeds[0]?.id || null;
@@ -866,9 +918,9 @@ async function start(r) {
   delete s.live;
   delete s.up;
   seeds.push(s);
-  joined = s.id;
+  joined = digging = s.id;
   no = no.filter(x => x.dz !== s.dz);   // se riparti da lui, hai cambiato idea
-  if (document.body.classList.contains('empty')) { document.body.classList.remove('empty'); $('mine').inert = true; }
+  if (document.body.classList.contains('empty')) { document.body.classList.remove('empty'); $('mine').inert = true; $('new').placeholder = 'an album for a new tree'; }
   label();
   if (!nodes.includes(s)) nodes.push(s);
   if (!fresh) for (const n of nodes) if (n.parent === was) n.parent = s.id;
@@ -881,12 +933,15 @@ async function start(r) {
   say('…');
   // l'album si vede subito, voti e generi arrivano dopo
   if (s.kind !== 'genre' && (fresh || !s.genres.length)) {
+    s.mending = true;   // la foto e i generi arrivano da qui: mend() aspetta
     const p = await (s.kind === 'artist' ? Engine.artist(s.dz, s.artist) : Engine.polish({ ...s })).catch(() => null);
-    if (!seeds.includes(s)) return;
+    delete s.mending;
+    if (!seeds.includes(s)) { if (digging === s.id) { digging = null; dug(); } return; }
     if (p) Object.assign(s, p, { note: s.note, score: p.score || s.score, reviews: p.reviews.length ? p.reviews : s.reviews, year: p.year || s.year, genres: p.genres.length ? p.genres : s.genres });
     save();
     draw();
     if (sel === s.id) panel();
+    mend(s);   // se mancano ancora, si riprova
     if (me !== turn) return;   // ne è arrivato un altro: ci pensa lui
   }
   // se l'albero non era completo, si ricresce tutto; se no cresce solo da lì
@@ -1124,7 +1179,7 @@ function shelf(list) {
     return w;
   }));
 }
-const blank = () => { document.body.classList.add('empty'); $('mine').inert = false; $('new').value = ''; mine(); $('new').focus(); };
+const blank = () => { $('new').placeholder = 'an album to start from'; document.body.classList.add('empty'); $('mine').inert = false; $('new').value = ''; mine(); $('new').focus(); };
 function mine() { shelf(seeds.map(s => [s, () => pick(s.id), () => unseed(s)])); }
 // via un album di partenza, restando nella tendina per scriverne subito un altro
 let dirty = false;
@@ -1204,16 +1259,20 @@ function show(p) {
   grown = '';
   wishGrown = '';
   nodes = [];
-  if (p.tree?.stamp === stamp()) { nodes = p.tree.nodes; grown = p.tree.stamp; }
+  // un albero salvato a metà resta come contesto: chi era stato scavato sa ancora dove stava
+  const ready = p.tree?.stamp === stamp() && p.tree.nodes.length > 0;
+  if (p.tree?.nodes) nodes = p.tree.nodes;
+  if (ready) grown = p.tree.stamp;
   label();
   if (!seeds.length) return blank();
   document.body.classList.remove('empty');
+  $('new').placeholder = 'an album for a new tree';
   $('mine').inert = true;
-  const ready = nodes.length > 0;
-  nodes = [...seeds, ...nodes];
+  nodes = [...seeds, ...nodes.filter(n => !seeds.some(s => s.id === n.id))];
+  seeds.forEach(mend);
   pick(seeds[0].id);
   look(els.get(sel).tx, els.get(sel).ty, true);   // all'apertura si è già lì
-  if (!ready) regrow();
+  if (!ready) { digging = seeds[0].id; regrow(); }
 }
 function unmake(id) {
   Raccolte.remove(id);
@@ -1299,27 +1358,122 @@ $('reset').onclick = () => { clearFilters(); filter(); };
 
 $('discoMore').onclick = () => { allDisco = true; panel(); };
 
-function look(x, y, now) {
+/* ---------- scroll e zoom morbidi ---------- */
+// lo scroll va verso cam.x/y un po' alla volta, lo zoom verso cam.z: un fotogramma dopo l'altro
+let Z = 1;
+const room = $('room');
+const cam = { x: 0, y: 0, ax: 0, ay: 0, z: 1, fix: null, vx: 0, vy: 0, tau: 90, t: 0, raf: 0 };
+// la stanza ha la misura dell'albero ingrandito
+function fit() {
+  room.style.width = (parseFloat(tree.style.width) || 0) * Z + 'px';
+  room.style.height = (parseFloat(tree.style.height) || 0) * Z + 'px';
+}
+function scaled() {
+  tree.style.transform = Z === 1 ? '' : `scale(${Z})`;
+  fit();
+  $('zoomed').hidden = cam.z === 1;
+  $('zoomed').textContent = `zoom ${Math.round(cam.z * 100)}%, click to reset`;
+}
+const limit = (v, max) => Math.min(Math.max(0, max), Math.max(0, v));
+const far = () => ({ w: room.offsetWidth - $('map').clientWidth, h: room.offsetHeight - $('map').clientHeight });
+function wake() {
+  if (cam.raf) return;
   const map = $('map');
-  map.scrollTo({ left: (x + 160) * Z - map.clientWidth / 2, top: (y - 28) * Z - map.clientHeight / 2, behavior: now || still.matches ? 'auto' : 'smooth' });
+  cam.ax = cam.x = map.scrollLeft;
+  cam.ay = cam.y = map.scrollTop;
+  cam.t = 0;
+  cam.raf = requestAnimationFrame(step);
+}
+// ferma tutto dove si trova: per trascinare, o per uno scroll del touchpad
+function halt() {
+  cancelAnimationFrame(cam.raf);
+  cam.raf = 0;
+  cam.vx = cam.vy = 0;
+  cam.fix = null;
+  if (cam.z !== Z) { cam.z = Z; scaled(); }
+  tree.style.willChange = '';
+}
+function step(t) {
+  const map = $('map'), dt = cam.t ? Math.min(50, t - cam.t) : 16, k = 1 - Math.exp(-dt / cam.tau);
+  cam.t = t;
+  let more = false;
+  if (Z !== cam.z) {
+    // lo zoom: il punto sotto il puntatore resta fermo
+    Z += (cam.z - Z) * k;
+    if (Math.abs(cam.z - Z) < .001) Z = cam.z; else more = true;
+    scaled();
+    if (cam.fix) { cam.x = cam.ax = cam.fix.x * Z - cam.fix.cx; cam.y = cam.ay = cam.fix.y * Z - cam.fix.cy; }
+  } else if (cam.vx || cam.vy) {
+    // lasciato andare dopo un trascinamento: scivola e rallenta
+    cam.ax += cam.vx * dt;
+    cam.ay += cam.vy * dt;
+    const f = Math.exp(-dt / 320);
+    cam.vx *= f;
+    cam.vy *= f;
+    if (Math.hypot(cam.vx, cam.vy) < .03) cam.vx = cam.vy = 0; else more = true;
+    cam.x = cam.ax;
+    cam.y = cam.ay;
+  } else {
+    cam.ax += (cam.x - cam.ax) * k;
+    cam.ay += (cam.y - cam.ay) * k;
+    if (Math.abs(cam.x - cam.ax) + Math.abs(cam.y - cam.ay) < .6) { cam.ax = cam.x; cam.ay = cam.y; } else more = true;
+  }
+  const m = far();
+  cam.ax = limit(cam.ax, m.w); cam.x = limit(cam.x, m.w);
+  cam.ay = limit(cam.ay, m.h); cam.y = limit(cam.y, m.h);
+  map.scrollLeft = cam.ax;
+  map.scrollTop = cam.ay;
+  if (more) cam.raf = requestAnimationFrame(step);
+  else { cam.raf = 0; cam.fix = null; tree.style.willChange = ''; }
+}
+function glide(vx, vy) {
+  if (still.matches || Math.hypot(vx, vy) < .15) return;
+  wake();
+  cam.vx = vx;
+  cam.vy = vy;
+}
+function look(x, y, now) {
+  const map = $('map'), to = { x: (x + 160) * Z - map.clientWidth / 2, y: (y - 28) * Z - map.clientHeight / 2 };
+  if (now || still.matches) { halt(); return map.scrollTo(to.x, to.y); }
+  wake();
+  cam.vx = cam.vy = 0;
+  cam.tau = 130;
+  const m = far();
+  cam.x = limit(to.x, m.w);
+  cam.y = limit(to.y, m.h);
 }
 // Ctrl (o Cmd) e rotella: zoom sull'albero, fermo sotto il puntatore
-let Z = 1;
 function zoom(to, cx, cy) {
-  const map = $('map'), x = (map.scrollLeft + cx) / Z, y = (map.scrollTop + cy) / Z;
-  Z = Math.min(1.75, Math.max(.25, to));
-  if (Math.abs(Z - 1) < .03) Z = 1;
-  tree.style.zoom = Z;
-  map.scrollLeft = x * Z - cx;
-  map.scrollTop = y * Z - cy;
-  $('zoomed').hidden = Z === 1;
-  $('zoomed').textContent = `zoom ${Math.round(Z * 100)}%, click to reset`;
+  if (cam.raf) { cam.x = cam.ax; cam.y = cam.ay; }   // se stava scorrendo, lo zoom parte da dov'è adesso
+  wake();
+  cam.vx = cam.vy = 0;
+  cam.z = Math.min(1.75, Math.max(.25, to));
+  if (Math.abs(cam.z - 1) < .03) cam.z = 1;
+  cam.fix = { x: (cam.ax + cx) / Z, y: (cam.ay + cy) / Z, cx, cy };
+  cam.tau = 75;
+  tree.style.willChange = 'transform';
+  if (still.matches) { Z = cam.z; scaled(); cam.x = cam.ax = cam.fix.x * Z - cx; cam.y = cam.ay = cam.fix.y * Z - cy; }
 }
+// la rotella del mouse va a scatti: qui diventa un movimento continuo. Il touchpad è già morbido e resta com'è
 $('map').addEventListener('wheel', e => {
-  if (!e.ctrlKey && !e.metaKey) return;
+  const map = $('map'), px = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? map.clientHeight : 1;
+  let dx = e.deltaX * px, dy = e.deltaY * px;
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    const r = map.getBoundingClientRect();
+    return zoom(cam.z * Math.exp(-Math.max(-80, Math.min(80, dy)) * .0035), e.clientX - r.left, e.clientY - r.top);
+  }
+  const notch = e.deltaMode !== 0 || (!e.deltaX && Math.abs(e.deltaY) >= 50);
+  if (still.matches || (!notch && !cam.raf)) return;
+  if (cam.z !== Z) return e.preventDefault();   // durante lo zoom, prima finisce quello
   e.preventDefault();
-  const r = $('map').getBoundingClientRect();
-  zoom(Z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * .004), e.clientX - r.left, e.clientY - r.top);
+  if (e.shiftKey && !dx) { dx = dy; dy = 0; }
+  wake();
+  cam.vx = cam.vy = 0;
+  cam.tau = notch ? 95 : 40;
+  const m = far();
+  cam.x = limit(cam.x + dx, m.w);
+  cam.y = limit(cam.y + dy, m.h);
 }, { passive: false });
 $('zoomed').onclick = () => { const m = $('map'); zoom(1, m.clientWidth / 2, m.clientHeight / 2); };
 function pick(id) {
@@ -1344,6 +1498,7 @@ async function load(n) {
     job().then(v => { n[key] = v; }, () => {}).finally(() => { delete n[key + 'Busy']; refresh(); });
   };
   if (n.kind === 'genre') return;
+  mend(n);
   if (n.dz) fetchInto('disco', () => discography(n));
   fetchInto('tracks', () => fetchTracks(n));
   if (n.kind === 'artist') return;   // di un artista: discografia e brani più ascoltati, niente Wikipedia
@@ -1363,21 +1518,47 @@ async function load(n) {
   }
 }
 
+// un artista senza foto o senza generi (Deezer non aveva risposto in tempo): si richiede quando lo apri o lo ritrovi
+async function mend(n) {
+  if (n.kind !== 'artist' || n.mending || (n.cover && n.genres?.length)) return;
+  n.mending = true;
+  const p = await (n.genres?.length ? Engine.pictureOf(n.dz).then(cover => ({ cover })) : Engine.artist(n.dz, main(n))).catch(() => null);
+  delete n.mending;
+  if (!p) return;
+  if (p.cover) n.cover = p.cover;
+  if (p.title && !n.title) n.title = n.artist = p.title;
+  if (!n.genres?.length && p.genres?.length) Object.assign(n, { genres: p.genres, tags: p.tags });
+  save();
+  if (byId(n.id)) { draw(); if (sel === n.id) panel(); }
+}
 // trascina per muoverti
 const map = $('map');
 let from = null, moved = false;
 map.addEventListener('pointerdown', e => {
   moved = false;
   if (e.pointerType !== 'mouse' || e.button) return;
-  from = { x: e.clientX, y: e.clientY, l: map.scrollLeft, t: map.scrollTop };
+  halt();
+  from = { x: e.clientX, y: e.clientY, l: map.scrollLeft, t: map.scrollTop, trail: [] };
 });
 addEventListener('pointermove', e => {
   if (!from) return;
   const dx = e.clientX - from.x, dy = e.clientY - from.y;
   if (Math.abs(dx) + Math.abs(dy) > 5) { moved = true; map.classList.add('drag'); }
-  if (moved) { map.scrollLeft = from.l - dx; map.scrollTop = from.t - dy; }
+  if (!moved) return;
+  map.scrollLeft = from.l - dx;
+  map.scrollTop = from.t - dy;
+  // gli ultimi movimenti, per lasciarlo scivolare quando molli
+  from.trail.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
+  if (from.trail.length > 8) from.trail.shift();
 });
-addEventListener('pointerup', () => { from = null; map.classList.remove('drag'); });
+addEventListener('pointerup', e => {
+  const t = from?.trail.filter(p => e.timeStamp - p.t < 90);
+  from = null;
+  map.classList.remove('drag');
+  if (!moved || !t || t.length < 2 || e.timeStamp - t.at(-1).t > 40) return;
+  const ms = Math.max(8, t.at(-1).t - t[0].t);
+  glide((t[0].x - t.at(-1).x) / ms, (t[0].y - t.at(-1).y) / ms);
+});
 map.addEventListener('click', e => { if (moved) { e.stopPropagation(); moved = false; } }, true);
 
 // frecce: genitore, figlio, fratelli

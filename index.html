@@ -15,11 +15,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,400..600&display=swap">
 <style>
-:root { color-scheme:dark; --ink:#e9edf3; --soft:#bac3d0; --line:#667286; --ice:#06080c; --side:370px; --top:56px; --serif:"Times New Roman", Times, serif; --wide:Archivo, "Helvetica Neue", sans-serif; }
+:root { color-scheme:dark; --ink:#e9edf3; --soft:#bac3d0; --line:#667286; --ice:#06080c; --side:370px; --top:56px; --peek:128px; --serif:"Times New Roman", Times, serif; --wide:Archivo, "Helvetica Neue", sans-serif; }
 * { box-sizing:border-box; margin:0; }
 [hidden] { display:none !important; }
 html,body { height:100%; overflow:hidden; background:var(--ice); color:var(--ink); }
-body { font:17px/1.32 var(--serif); }
+body { font:17px/1.32 var(--serif); touch-action:manipulation; }
 /* il grottesco largo fa solo le etichette */
 small, em, #by, #facts, #score span, #users span, #reviews, #tracks, #tags, #links, #acts, #hits, .card small, .card .del, .more, #src, .wall button, #play small { font-family:var(--wide); font-stretch:125%; font-style:normal; font-size:11px; line-height:1.4; }
 button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; text-align:left; }
@@ -37,7 +37,8 @@ a { color:inherit; text-underline-offset:3px; }
 .art em { position:absolute; inset:auto 0 0; z-index:1; background:var(--ink); color:var(--ice); font-weight:600; line-height:1; padding:5px 6px; }
 .art i { position:absolute; inset:8%; font:400 15cqw/1.02 var(--serif); overflow:hidden; }
 
-#map { position:fixed; inset:0 var(--side) 0 0; overflow:auto; cursor:grab; scrollbar-width:none; user-select:none; -webkit-user-select:none; }
+/* sull'albero il dito fa tutto da sé: un dito sposta, due dita ingrandiscono */
+#map { position:fixed; inset:0 var(--side) 0 0; overflow:auto; cursor:grab; touch-action:none; scrollbar-width:none; user-select:none; -webkit-user-select:none; }
 #map::-webkit-scrollbar { display:none; }
 #map.drag { cursor:grabbing; user-select:none; }
 /* #room ha la misura dell'albero già ingrandito, così lo scroll arriva giusto ai bordi */
@@ -230,6 +231,7 @@ a { color:inherit; text-underline-offset:3px; }
 #map { transition:transform .5s cubic-bezier(.3,0,.1,1); }
 .fly-open.peek #map { transform:translateY(436px); }
 
+#grip { display:none; }
 #side { position:fixed; inset:0 0 0 auto; width:var(--side); padding:calc(var(--top) + 22px) 28px 40px 16px; overflow:auto; scrollbar-width:thin; }
 #cover { margin-bottom:18px; }
 /* un artista ha la foto tonda; un genere è solo il suo nome */
@@ -304,9 +306,23 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
   #cols > #deep { justify-content:stretch; }
   .fly-open.peek #map { transform:none; }
   #menu .pick { font-size:21px; }
-  #map { inset:0 0 46% 0; }
-  #side { inset:54% 0 0 0; width:auto; padding:16px 18px 30px; border-top:1px solid var(--line); }
-  #cover { width:120px; float:right; margin:0 0 10px 14px; }
+  /* telefono: l'albero prende lo schermo, la scheda dell'album sta in fondo e si tira su col dito */
+  #map { inset:0 0 var(--peek) 0; }
+  #side { inset:auto 0 0 0; z-index:2; width:auto; height:calc(100% - var(--top) - 14px); padding:0 18px 40px; overflow:hidden; overscroll-behavior:contain; border-top:1px solid var(--line);
+    background:rgb(6 8 12 / .9); backdrop-filter:blur(22px) saturate(1.5); -webkit-backdrop-filter:blur(22px) saturate(1.5);
+    transform:translateY(calc(100% - var(--peek))); transition:transform .42s cubic-bezier(.3,0,.1,1); }
+  .sheet #side { transform:none; overflow:auto; }
+  #grip { display:grid; place-items:center; position:sticky; z-index:1; top:0; width:calc(100% + 36px); height:28px; margin:0 -18px 2px; background:inherit; }
+  #grip::before { content:''; width:34px; height:1.5px; background:var(--soft); }
+  #cover { width:84px; float:right; margin:0 0 10px 14px; }
+  h1 { font-size:28px; }
+  #discoTitle { scroll-margin-top:36px; }
+  #zoomed { bottom:calc(var(--peek) + 12px); }
+  .sheet #zoomed { display:none; }
+  /* l'albero a elenco: i figli sotto il genitore, un po' rientrati */
+  .node { width:252px; }
+  .node b { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.05; }
+  .node small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 }
 @media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }
 </style>
@@ -344,6 +360,7 @@ h2 { font:italic 400 22px/1.15 var(--serif); margin:12px 0 10px; }
 <main id="map"><div id="room"><div id="tree"></div></div></main>
 <button id="zoomed" hidden></button>
 <aside id="side">
+  <button id="grip" aria-label="Show the details" aria-expanded="false"></button>
   <div id="cover" class="art"></div>
   <h1 id="title"></h1>
   <p id="by"></p>
@@ -385,6 +402,11 @@ const $ = id => document.getElementById(id);
 const { norm, bare } = Engine;
 // tutto sta su una griglia di 4.5 px (quella dei puntini): i centri delle copertine cadono su multipli di 9
 const COL = 351, ROW = 126, PAD = 84, TOP = 150;
+// sul telefono l'albero è un elenco che scende: ogni figlio sotto il genitore, rientrato di IND
+const narrow = matchMedia('(max-width:900px)'), IND = 54, NW = 252;
+const left0 = () => narrow.matches ? 24 : PAD / 2;
+// col dito si tocca, col mouse si clicca
+const TAP = matchMedia('(hover:none)').matches ? 'tap' : 'click';
 
 /* ---------- la collection aperta: gli album da cui parti e gli artisti che non vuoi ---------- */
 let seeds = [], no = [], nodes = [], sel = null, allDisco = false, linked = false;
@@ -553,7 +575,7 @@ const halos = el('div', '', 'halos');
 tree.prepend(halos);
 
 // tre righe, una per tipo di partenza: musica, artisti, generi. Ognuna ha un solo inizio
-const LANES = [['album', 'music', 'press + new tree to start here'], ['artist', 'artists', 'click an artist\'s name to start here'], ['genre', 'genres', 'click a genre to start here']];
+const LANES = [['album', 'music', 'press + new tree to start here'], ['artist', 'artists', `${TAP} an artist's name to start here`], ['genre', 'genres', `${TAP} a genre to start here`]];
 function topOf(n) {
   const seen = new Set();
   for (let p = byId(n.parent); p && !seen.has(p.id); p = byId(p.parent)) { seen.add(p.id); n = p; }
@@ -581,12 +603,19 @@ function layout() {
   }
   let row = 0, deepest = 0;
   const placed = new Set();
+  const thin = narrow.matches, x0 = left0();
   const place = (n, d, up) => {
     placed.add(n.id);
     deepest = Math.max(deepest, d);
+    // telefono: prima il genitore, poi sotto i figli
+    if (thin) {
+      pos[n.id] = { x: x0 + d * IND, y: Math.round((TOP + row++ * ROW) / 9) * 9, up };
+      for (const k of under.get(n.id) || []) if (!placed.has(k.id)) place(k, d + 1, n.id);
+      return pos[n.id].y;
+    }
     const ys = (under.get(n.id) || []).filter(k => !placed.has(k.id)).map(k => place(k, d + 1, n.id));
     const y = !ys.length ? TOP + row++ * ROW : on ? ys[0] : (ys[0] + ys.at(-1)) / 2;
-    pos[n.id] = { x: PAD / 2 + d * COL, y: Math.round(y / 9) * 9, up };
+    pos[n.id] = { x: x0 + d * COL, y: Math.round(y / 9) * 9, up };
     return y;
   };
   for (const [kind, name, hint] of LANES) {
@@ -598,7 +627,7 @@ function layout() {
     if (!mine.length) { row += .45; continue; }
     mine.forEach((n, i) => { if (i && !on) row += .5; place(n, 0, null); });
   }
-  return { pos, lanes, w: PAD + (deepest + 1) * COL, h: TOP + PAD + Math.max(0, row - 1) * ROW };
+  return { pos, lanes, w: thin ? 2 * x0 + deepest * IND + NW : PAD + (deepest + 1) * COL, h: TOP + PAD + Math.max(0, row - 1) * ROW };
 }
 
 // l'elemento appena entrato nella collection si accende
@@ -716,7 +745,10 @@ function setAt(e) {
   if (e.halo) e.halo.style.transform = `translate(${e.x + 48}px, ${e.y}px)`;
   const a = e.up && els.get(e.up);
   if (!a) return;
-  const x1 = a.x + 296, x2 = e.x - 9, m = (x1 + x2) / 2, d = `M${x1} ${a.y}C${m} ${a.y} ${m} ${e.y} ${x2} ${e.y}`;
+  // telefono: la linea scende da sotto la copertina del genitore e piega verso il figlio
+  const x1 = a.x + 296, x2 = e.x - 9, m = (x1 + x2) / 2, v = a.x + 27, d = narrow.matches
+    ? `M${v} ${a.y + 57}V${Math.max(a.y + 57, e.y - 18)}Q${v} ${e.y} ${v + 18} ${e.y}H${Math.max(v + 18, x2)}`
+    : `M${x1} ${a.y}C${m} ${a.y} ${m} ${e.y} ${x2} ${e.y}`;
   e.base.setAttribute('d', d);
   e.trace.setAttribute('d', d);
 }
@@ -760,8 +792,9 @@ function draw(falls = false) {
     t.onclick = () => flipLane(l.kind);
     m.classList.toggle('shut', !!l.shut);
     m.replaceChildren(el('b', l.name), ...(l.hint ? [el('small', l.hint)] : []), ...(l.hint ? [] : [t]));
-    m.style.transform = `translate(${PAD / 2}px, ${l.y}px)`;
-    m.style.width = w - PAD + 'px';   // la freccia sta in fondo, dentro l'albero
+    m.style.transform = `translate(${left0()}px, ${l.y}px)`;
+    // la freccia sta in fondo, dentro l'albero; sul telefono dentro lo schermo
+    m.style.width = (narrow.matches ? $('map').clientWidth - 2 * left0() : w - PAD) + 'px';
   });
   for (const m of bands.slice(lanes.length)) m.remove();
   trace(null);
@@ -1202,7 +1235,7 @@ function sprout(parent, r) {
 function acts(n) {
   const b = (t, run) => { const x = el('button', t); x.onclick = run; return x; };
   // di un artista, la scheda scende fino ai suoi album
-  const albums = n.kind === 'artist' ? [b('go to albums', () => $('discoTitle').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth', block: 'start' }))] : [];
+  const albums = n.kind === 'artist' ? [b('go to albums', () => sheet(true) || $('discoTitle').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth', block: 'start' }))] : [];
   $('acts').replaceChildren(...(known(n) ? [b(n.parent ? 'remove from collection' : 'remove this start', () => drop(n))] : [b('dig from here', () => start(n)), b('not for me', () => drop(n))]), ...albums);
   if (albums.length) albums[0].disabled = !n.disco?.length;
 }
@@ -1601,7 +1634,7 @@ function scaled() {
   tree.style.transform = Z === 1 ? '' : `scale(${Z})`;
   fit();
   $('zoomed').hidden = cam.z === 1;
-  $('zoomed').textContent = `zoom ${Math.round(cam.z * 100)}%, click to reset`;
+  $('zoomed').textContent = `zoom ${Math.round(cam.z * 100)}%, ${TAP} to reset`;
 }
 const limit = (v, max) => Math.min(Math.max(0, max), Math.max(0, v));
 const far = () => ({ w: room.offsetWidth - $('map').clientWidth, h: room.offsetHeight - $('map').clientHeight });
@@ -1662,7 +1695,8 @@ function glide(vx, vy) {
   cam.vy = vy;
 }
 function look(x, y, now) {
-  const map = $('map'), to = { x: (x + 160) * Z - map.clientWidth / 2, y: (y - 28) * Z - map.clientHeight / 2 };
+  // sul telefono l'elemento va a sinistra, un po' sopra il centro
+  const map = $('map'), to = narrow.matches ? { x: (x - left0()) * Z, y: y * Z - map.clientHeight * .4 } : { x: (x + 160) * Z - map.clientWidth / 2, y: (y - 28) * Z - map.clientHeight / 2 };
   if (now || still.matches) { halt(); return map.scrollTo(to.x, to.y); }
   wake();
   cam.vx = cam.vy = 0;
@@ -1791,6 +1825,112 @@ addEventListener('pointerup', e => {
   glide((t[0].x - t.at(-1).x) / ms, (t[0].y - t.at(-1).y) / ms);
 });
 map.addEventListener('click', e => { if (moved) { e.stopPropagation(); moved = false; } }, true);
+
+/* ---------- col dito ---------- */
+// un dito trascina e, lasciato, scivola; due dita ingrandiscono attorno al punto in mezzo, e intanto spostano
+let touch = null;
+const pair = t => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) });
+function grab(t) {
+  const r = map.getBoundingClientRect();
+  if (t.length === 1) return touch = { x: t[0].clientX, y: t[0].clientY, l: map.scrollLeft, t: map.scrollTop, trail: [] };
+  const p = pair(t);
+  moved = true;
+  tree.style.willChange = 'transform';
+  // il punto dell'albero sotto le dita: resta sotto le dita
+  touch = { pinch: true, d: p.d || 1, z: Z, fx: (map.scrollLeft + p.x - r.left) / Z, fy: (map.scrollTop + p.y - r.top) / Z };
+}
+map.addEventListener('touchstart', e => { halt(); if (narrow.matches) sheet(false); grab(e.touches); }, { passive: true });
+map.addEventListener('touchmove', e => {
+  if (!touch) return;
+  e.preventDefault();
+  const t = e.touches;
+  if (touch.pinch && t.length > 1) {
+    const p = pair(t), r = map.getBoundingClientRect();
+    Z = cam.z = Math.min(1.75, Math.max(.25, touch.z * p.d / touch.d));
+    scaled();
+    map.scrollLeft = touch.fx * Z - (p.x - r.left);
+    map.scrollTop = touch.fy * Z - (p.y - r.top);
+    return;
+  }
+  const dx = t[0].clientX - touch.x, dy = t[0].clientY - touch.y;
+  if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+  if (!moved) return;
+  map.scrollLeft = touch.l - dx;
+  map.scrollTop = touch.t - dy;
+  touch.trail.push({ t: e.timeStamp, x: t[0].clientX, y: t[0].clientY });
+  if (touch.trail.length > 8) touch.trail.shift();
+}, { passive: false });
+function release(e) {
+  if (e.touches.length) return grab(e.touches);   // tolto un dito su due: si continua a trascinare con l'altro
+  const was = touch;
+  touch = null;
+  if (!was) return;
+  if (was.pinch) {
+    tree.style.willChange = '';
+    if (Math.abs(Z - 1) < .03) { const m = map.getBoundingClientRect(); zoom(1, m.width / 2, m.height / 2); }
+    return;
+  }
+  const t = was.trail.filter(p => e.timeStamp - p.t < 90);
+  if (!moved || t.length < 2 || e.timeStamp - t.at(-1).t > 40) return;
+  const ms = Math.max(8, t.at(-1).t - t[0].t);
+  glide((t[0].x - t.at(-1).x) / ms, (t[0].y - t.at(-1).y) / ms);
+}
+map.addEventListener('touchend', release);
+map.addEventListener('touchcancel', release);
+// Safari ingrandirebbe tutta la pagina
+addEventListener('gesturestart', e => { if (map.contains(e.target)) e.preventDefault(); });
+
+// la scheda in fondo sul telefono: chiusa si vede solo il titolo; un tocco o un colpo verso l'alto la apre, verso il basso la chiude
+const side = $('side');
+function sheet(on) {
+  if (document.body.classList.contains('sheet') === on) return;
+  document.body.classList.toggle('sheet', on);
+  $('grip').setAttribute('aria-expanded', on);
+  $('grip').setAttribute('aria-label', on ? 'Hide the details' : 'Show the details');
+  if (!on) side.scrollTop = 0;
+}
+let pull = null, pulled = 0;
+side.addEventListener('touchstart', e => {
+  pull = null;
+  if (!narrow.matches || e.touches.length > 1) return;
+  const open = document.body.classList.contains('sheet');
+  // aperta, si tira giù solo dalla maniglia o quando è già in cima
+  if (open && side.scrollTop > 0 && !e.target.closest('#grip')) return;
+  pull = { y: e.touches[0].clientY, t: e.timeStamp, open, dy: 0, on: false };
+}, { passive: true });
+side.addEventListener('touchmove', e => {
+  if (!pull) return;
+  const dy = e.touches[0].clientY - pull.y, room = side.offsetHeight - parseFloat(getComputedStyle(side).getPropertyValue('--peek'));
+  if (!pull.on) {
+    if (Math.abs(dy) < 8) return;
+    if (pull.open ? dy < 0 : dy > 0) { pull = null; return; }   // aperta verso l'alto: è lo scorrimento normale
+    pull.on = true;
+    side.style.transition = 'none';
+  }
+  e.preventDefault();
+  pull.dy = dy;
+  side.style.transform = `translateY(${Math.max(0, Math.min(room, (pull.open ? 0 : room) + dy))}px)`;
+}, { passive: false });
+side.addEventListener('touchend', e => {
+  const p = pull;
+  pull = null;
+  if (!p?.on) return;
+  side.style.transition = side.style.transform = '';
+  const fast = Math.abs(p.dy) / Math.max(1, e.timeStamp - p.t) > .45;
+  sheet(p.open ? !(p.dy > 90 || fast) : (-p.dy > 90 || fast));
+  pulled = e.timeStamp;
+});
+side.addEventListener('click', e => {
+  if (!narrow.matches) return;
+  const grip = e.target.closest('#grip');
+  if (e.timeStamp - pulled < 400 || grip || !document.body.classList.contains('sheet')) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.timeStamp - pulled >= 400) sheet(!(grip && document.body.classList.contains('sheet')));
+  }
+}, true);
+// passando da schermo largo a stretto (o girando il tablet) l'albero si ridispone
+narrow.addEventListener('change', () => { sheet(false); if (els.size) { draw(); const e = els.get(sel); if (e) look(e.tx, e.ty, true); } });
 
 // frecce: genitore, figlio, fratelli
 addEventListener('keydown', e => {

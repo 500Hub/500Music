@@ -944,7 +944,7 @@ async function wave(id) {
   const at = els.get(id), x0 = box.left + (at.x + 48) * zoom, y0 = box.top + at.y * zoom;   // il centro della copertina, che è un punto della griglia
   const ox = (box.left % STEP + STEP) % STEP - STEP, oy = (box.top % STEP + STEP) % STEP - STEP;
   if (c.width !== Math.round(W * k) || c.height !== Math.round(H * k)) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
-  const THICK = 560, TAIL = 620, MS = 2300, far = Math.hypot(Math.max(x0, W - x0), Math.max(y0, H - y0)) * 1.22 + TAIL * .7;
+  const THICK = 560, TAIL = 620, MS = 2600, far = Math.hypot(Math.max(x0, W - x0), Math.max(y0, H - y0)) * 1.22 + TAIL * .7;
   // di ogni puntino distanza e direzione si calcolano una volta sola
   const cols = Math.ceil((W - ox) / STEP) + 1, rows = Math.ceil((H - oy) / STEP) + 1, N = cols * rows, D = new Float32Array(N), A = new Uint16Array(N), TURN = 720;
   for (let j = 0, i = 0; j < rows; j++) for (let q = 0; q < cols; q++, i++) {
@@ -954,9 +954,9 @@ async function wave(id) {
   }
   // le gobbe del bordo: poche onde larghe, con fasi a caso
   const bumps = [[2, .16], [3, .12], [5, .07], [7, .04]].map(([n, amp]) => ({ n, amp, at: Math.random() * 6.283, turn: (Math.random() - .5) * 2.4 }));
-  // "carica e parte": il fronte prima si ritrae un attimo (sotto zero non si vede), poi scatta. Curva cubic-bezier(.6, -.28, .74, .05) scelta nel laboratorio
-  const bez = (x1, y1, x2, y2) => x => { let lo = 0, hi = 1, u = x; for (let i = 0; i < 20; i++) { u = (lo + hi) / 2; 3 * u * (1 - u) ** 2 * x1 + 3 * u * u * (1 - u) * x2 + u ** 3 < x ? lo = u : hi = u; } return 3 * u * (1 - u) ** 2 * y1 + 3 * u * u * (1 - u) * y2 + u ** 3; };
-  const ease = bez(.6, -.28, .74, .05), go = t => Math.max(0, ease(t));
+  // "carica e parte", in tre tempi che si vedono: il fronte esce un poco, rientra quasi fino alla copertina, poi scatta e attraversa tutto
+  const OUT = Math.min(.22, 230 / far), soft = u => u * u * (3 - 2 * u);
+  const go = t => t < .2 ? OUT * (1 - (1 - t / .2) ** 3) : t < .4 ? OUT * (1 - .82 * soft((t - .2) / .2)) : OUT * .18 + (1 - OUT * .18) * (1 - (1 - ((t - .4) / .6) ** 1.5) ** 2);
   // quando il fronte passa su un elemento della collection, il suo bordo di puntini si gonfia
   for (const e of els.values()) if (e.halo) { const b = e.halo.getBoundingClientRect(), d = Math.hypot(b.left - x0, b.top - y0) / far; let t = 0; while (t < 1 && go(t) < d) t += .01; e.kick = performance.now() + MS * t; }
   // tanti livelli di luce, così la sfumatura non fa scalini; i puntini dello stesso livello si disegnano in un colpo solo
